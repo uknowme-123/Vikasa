@@ -78,6 +78,13 @@ export function calculateNDVI(red: number | null | undefined, nir: number | null
   if (red == null || nir == null || !Number.isFinite(red) || !Number.isFinite(nir) || red + nir === 0) return undefined
   return (nir - red) / (nir + red)
 }
+// Single source of NDVI cutoffs; only meaningful for calibrated reflectance NDVI.
+export const NDVI_THRESHOLDS = { healthy: 0.5, moderate: 0.2 } as const
+export function ndviStatus(value: number | null | undefined, calibrated: boolean): 'healthy' | 'moderate' | 'stressed' | 'uncalibrated' | 'unknown' {
+  if (value == null || !Number.isFinite(value)) return 'unknown'
+  if (!calibrated) return 'uncalibrated'
+  return value >= NDVI_THRESHOLDS.healthy ? 'healthy' : value >= NDVI_THRESHOLDS.moderate ? 'moderate' : 'stressed'
+}
 export function getRawNDVIEstimate(reading: SensorReading | null | undefined) {
   if (!reading) return undefined
   return reading.raw_ndvi_estimate ?? calculateNDVI(reading.red_raw, reading.nir_raw)

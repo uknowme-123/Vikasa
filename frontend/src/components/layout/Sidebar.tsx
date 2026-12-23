@@ -1,5 +1,6 @@
-import { NavLink, useLocation } from 'react-router-dom'
-import { Activity, AlertTriangle, Leaf, Radio, Server, TableProperties, Sun } from 'lucide-react'
+import { NavLink } from 'react-router-dom'
+import { Activity, AlertTriangle, FileSearch, Leaf, Radio, Server, TableProperties, Sun } from 'lucide-react'
+import { getDataProvider } from '../../services/api'
 
 const navigation = [
   { label: 'Overview', href: '/', icon: Activity },
@@ -8,18 +9,18 @@ const navigation = [
   { label: 'Environment', href: '/environment', icon: Sun },
   { label: 'History', href: '/history', icon: TableProperties },
   { label: 'Alerts', href: '/alerts', icon: AlertTriangle },
+  { label: 'Dataset Inspector', href: '/data', icon: FileSearch },
   { label: 'System', href: '/system', icon: Server },
 ] as const
 
 export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const location = useLocation()
+  const isApi = getDataProvider().mode === 'api'
 
   return (
     <aside
       className={`fixed inset-y-0 left-0 z-40 w-72 transform border-r border-surface-300/70 bg-surface-50/95 text-surface-900 shadow-overlay backdrop-blur-xl transition-transform duration-300 ease-out-expo lg:translate-x-0 ${
         isOpen ? 'translate-x-0' : '-translate-x-full'
       }`}
-      aria-label="Main navigation"
     >
       <div className="flex h-full flex-col">
         <div className="border-b border-surface-300/60 px-5 py-6">
@@ -47,7 +48,6 @@ export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
                     ? 'border-vikasa-500/15 bg-vikasa-500/10 text-vikasa-300 shadow-glow-green'
                     : 'text-surface-700 hover:border-surface-300/70 hover:bg-surface-200/60 hover:text-surface-950'
                 }`}
-              aria-current={location.pathname === href ? 'page' : undefined}
             >
               <Icon className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
               <span className="truncate">{label}</span>
@@ -56,15 +56,12 @@ export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
         </nav>
 
         <div className="space-y-3 border-t border-surface-300/60 p-4">
-          <div className="flex items-center gap-2.5 rounded-xl border border-vikasa-500/20 bg-vikasa-950/30 px-3 py-3">
-            <span className="relative flex h-2 w-2 shrink-0">
-              <span className="absolute inset-0 rounded-full bg-vikasa-400 animate-pulse" />
-              <span className="absolute inset-0 rounded-full bg-vikasa-400" />
-            </span>
-            <span className="text-xs font-medium text-vikasa-300">LIVE MONITORING</span>
+          <div className={`flex items-center gap-2.5 rounded-xl border px-3 py-3 ${isApi ? 'border-vikasa-500/20 bg-vikasa-950/30' : 'border-amber-500/20 bg-amber-950/30'}`}>
+            <span className={`h-2 w-2 shrink-0 rounded-full ${isApi ? 'bg-vikasa-400' : 'bg-amber-400'}`} aria-hidden="true" />
+            <span className={`text-xs font-medium ${isApi ? 'text-vikasa-300' : 'text-amber-300'}`}>{isApi ? 'API DATA' : 'DEMO DATA'}</span>
           </div>
           <p className="text-xs leading-relaxed text-surface-600">
-            GLYPH C3 sensor node streaming to Flask API.
+            {isApi ? 'Readings from the Flask API. Device connectivity is not verified.' : 'Simulated readings. No sensor node connected.'}
           </p>
         </div>
       </div>

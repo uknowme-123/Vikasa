@@ -1,6 +1,7 @@
 """Telegram notification service for Vikāsa alerts."""
 
 import asyncio
+import html
 import logging
 from typing import Optional
 from dataclasses import dataclass
@@ -76,7 +77,8 @@ class TelegramService:
             logger.error("aiohttp not installed - cannot send Telegram alerts")
             return False
         except Exception as e:
-            logger.error(f"Failed to send Telegram alert: {e}")
+            # Exception text can contain the request URL, which embeds the bot token.
+            logger.error("Failed to send Telegram alert: %s", type(e).__name__)
             return False
     
     async def send_sensor_alert(self, plant_id: str, reading_id: str, 
@@ -94,10 +96,10 @@ class TelegramService:
         """
         alert_message = (
             f"🚨 <b>Vikāsa Alert</b>\n\n"
-            f"<b>Type:</b> {alert_type}\n"
-            f"<b>Plant:</b> {plant_id}\n"
-            f"<b>Reading:</b> {reading_id}\n"
-            f"<b>Message:</b> {message}"
+            f"<b>Type:</b> {html.escape(alert_type)}\n"
+            f"<b>Plant:</b> {html.escape(plant_id)}\n"
+            f"<b>Reading:</b> {html.escape(reading_id)}\n"
+            f"<b>Message:</b> {html.escape(message)}"
         )
         return await self.send_alert(alert_message)
 

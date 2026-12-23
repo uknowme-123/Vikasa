@@ -1,7 +1,7 @@
 """In-memory storage implementation for Vikāsa sensor data."""
 
-import asyncio
-from datetime import datetime
+import threading
+from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
 from copy import deepcopy
 
@@ -23,40 +23,40 @@ class InMemoryStorage(StorageService):
 
     def __init__(self):
         self._readings: Dict[str, SensorReadingResponse] = {}
-        self._lock = asyncio.Lock()
+        self._lock = threading.Lock()  # requests run on separate threads and event loops
         self._initialized = False
-        self._start_time = datetime.utcnow()
+        self._start_time = datetime.now(timezone.utc)
 
     async def initialize(self) -> None:
         """Initialize the in-memory storage."""
-        async with self._lock:
+        with self._lock:
             self._readings.clear()
             self._initialized = True
             logger.info("In-memory storage initialized")
 
     async def close(self) -> None:
         """Close the storage (no-op for in-memory)."""
-        async with self._lock:
+        with self._lock:
             self._readings.clear()
             self._initialized = False
             logger.info("In-memory storage closed")
 
     async def health_check(self) -> StorageStats:
         """Check storage health."""
-        async with self._lock:
+        with self._lock:
             return StorageStats(
                 total_readings=len(self._readings),
                 backend_type="memory",
                 is_healthy=True,
                 details={
-                    "uptime_seconds": (datetime.utcnow() - self._start_time).total_seconds(),
+                    "uptime_seconds": (datetime.now(timezone.utc) - self._start_time).total_seconds(),
                     "initialized": self._initialized,
                 },
             )
 
     async def create_reading(self, reading: SensorReadingCreate) -> SensorReadingResponse:
         """Create a new sensor reading."""
-        async with self._lock:
+        with self._lock:
             if reading.reading_id in self._readings:
                 raise DuplicateError(
                     f"Reading with ID {reading.reading_id} already exists",
@@ -66,7 +66,7 @@ class InMemoryStorage(StorageService):
             # Create response with server-generated fields
             response = SensorReadingResponse(
                 **reading.model_dump(),
-                created_at=datetime.utcnow(),
+                created_at=datetime.now(timezone.utc),
             )
 
             self._readings[reading.reading_id] = response
@@ -75,13 +75,13 @@ class InMemoryStorage(StorageService):
 
     async def get_reading(self, reading_id: str) -> Optional[SensorReadingResponse]:
         """Get a single reading by ID."""
-        async with self._lock:
+        with self._lock:
             reading = self._readings.get(reading_id)
             return deepcopy(reading) if reading else None
 
     async def get_latest_reading(self, plant_id: Optional[str] = None) -> Optional[SensorReadingResponse]:
         """Get the most recent reading, optionally filtered by plant."""
-        async with self._lock:
+        with self._lock:
             readings = list(self._readings.values())
 
             if plant_id:
@@ -96,7 +96,7 @@ class InMemoryStorage(StorageService):
 
     async def list_readings(self, params: PaginationParams) -> tuple[List[SensorReadingResponse], int]:
         """List readings with pagination and filters."""
-        async with self._lock:
+        with self._lock:
             readings = list(self._readings.values())
 
             # Apply filters
@@ -123,5 +123,5 @@ class InMemoryStorage(StorageService):
 
     async def count_readings(self) -> int:
         """Get total count of stored readings."""
-        async with self._lock:
+        with self._lock:
             return len(self._readings)

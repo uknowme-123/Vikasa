@@ -13,6 +13,8 @@
 
 // Flask API Configuration
 #define API_BASE_URL "http://YOUR_API_HOST:5000/api"
+// Must match INGEST_API_KEY in the backend .env (required outside development)
+#define API_KEY "CHANGE_ME_LONG_RANDOM_STRING"
 
 // Device Identification
 #define DEVICE_PLANT_ID "PLANT-001"

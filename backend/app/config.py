@@ -1,22 +1,13 @@
 """Vikāsa backend configuration management."""
 
-"""Vikāsa backend configuration management."""
-
 import os
 from dataclasses import dataclass
 from typing import Optional
 
 from dotenv import load_dotenv
 
-load_dotenv(
-    os.path.join(
-        os.path.dirname(os.path.dirname(__file__)),
-        ".env"
-    )
-)
-
-from dotenv import load_dotenv
-
+# backend/.env first, then a .env in the working directory; existing env vars always win.
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env"))
 load_dotenv()
 
 
@@ -53,6 +44,9 @@ class Config:
     telegram_bot_token: Optional[str] = None
     telegram_chat_id: Optional[str] = None
 
+    # Shared secret the ESP32 sends as X-API-Key on writes
+    ingest_api_key: Optional[str] = None
+
     # Logging
     log_level: str = "INFO"
 
@@ -78,6 +72,7 @@ class Config:
             firebase_smoke_test=os.getenv("FIREBASE_SMOKE_TEST", "false").lower() == "true",
             telegram_bot_token=os.getenv("TELEGRAM_BOT_TOKEN"),
             telegram_chat_id=os.getenv("TELEGRAM_CHAT_ID"),
+            ingest_api_key=os.getenv("INGEST_API_KEY") or None,
             log_level=os.getenv("LOG_LEVEL", "INFO"),
             reading_id_pattern=os.getenv("READING_ID_PATTERN", r"^[A-Z0-9-]{1,64}$"),
         )

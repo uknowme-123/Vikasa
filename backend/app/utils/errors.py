@@ -24,7 +24,7 @@ class VikasaError(Exception):
     def to_dict(self) -> dict[str, Any]:
         """Convert exception to dictionary for JSON response."""
         return {
-            "error": self.error_code,
+            "code": self.error_code,
             "message": self.message,
             "details": self.details,
         }
@@ -42,6 +42,13 @@ class NotFoundError(VikasaError):
 
     def __init__(self, message: str, details: Optional[dict[str, Any]] = None):
         super().__init__(message, status_code=404, error_code="NOT_FOUND", details=details)
+
+
+class UnauthorizedError(VikasaError):
+    """Raised when a request lacks valid credentials."""
+
+    def __init__(self, message: str, details: Optional[dict[str, Any]] = None):
+        super().__init__(message, status_code=401, error_code="UNAUTHORIZED", details=details)
 
 
 class DuplicateError(VikasaError):
@@ -73,45 +80,34 @@ class ConfigurationError(VikasaError):
         super().__init__(message, status_code=500, error_code="CONFIGURATION_ERROR", details=details)
 
 
+def _error_response(code: str, message: str, status_code: int, details: Optional[dict[str, Any]] = None):
+    """Every error uses the documented envelope: success, error{code,message,details}, meta."""
+    from backend.app.schemas.responses import ResponseEnvelope
+    from backend.app.utils.logging import get_correlation_id
+
+    body = ResponseEnvelope.error_response(
+        code, message, details, request_id=get_correlation_id()
+    ).model_dump(mode="json")
+    response = jsonify(body)
+    response.status_code = status_code
+    return response
+
+
 def register_error_handlers(app) -> None:
     """Register error handlers with the Flask application."""
 
     @app.errorhandler(VikasaError)
     def handle_vikasa_error(error: VikasaError):
-        response = jsonify({
-            "success": False,
-            "error": error.to_dict(),
-        })
-        response.status_code = error.status_code
-        return response
+        return _error_response(error.error_code, error.message, error.status_code, error.details)
 
     @app.errorhandler(HTTPException)
     def handle_http_error(error: HTTPException):
-        response = jsonify({
-            "success": False,
-            "error": {
-                "error": error.name.upper().replace(" ", "_"),
-                "message": error.description,
-                "details": {},
-            },
-        })
-        response.status_code = error.code or 500
-        return response
+        return _error_response(
+            error.name.upper().replace(" ", "_"), error.description or error.name, error.code or 500
+        )
 
     @app.errorhandler(Exception)
     def handle_generic_error(error: Exception):
-        # Log the full exception
         from backend.app.utils.logging import get_logger
-        logger = get_logger()
-        logger.exception("Unhandled exception: %s", error)
-
-        response = jsonify({
-            "success": False,
-            "error": {
-                "error": "INTERNAL_ERROR",
-                "message": "An unexpected error occurred",
-                "details": {},
-            },
-        })
-        response.status_code = 500
-        return response
+        get_logger().exception("Unhandled exception: %s", error)
+        return _error_response("INTERNAL_ERROR", "An unexpected error occurred", 500)

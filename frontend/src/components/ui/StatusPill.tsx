@@ -20,9 +20,9 @@ export function StatusPill({ label, status, size = 'md' }: StatusPillProps) {
     },
     unknown: {
       dot: 'bg-surface-400',
-      text: 'text-surface-500',
-      bg: 'bg-surface-300 border-surface-400',
-      label: 'unknown',
+      text: 'text-surface-700',
+      bg: 'bg-surface-100 border-surface-300',
+      label: 'not reported',
     },
   }
 

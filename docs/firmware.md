@@ -124,13 +124,15 @@ The firmware payload matches the backend schema exactly (24 columns from `vikasa
 
 ## 5. Reading ID
 
-**Format:** `VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}`
+**Format:** `VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}`
 
-**Example:** `VIKASA-PLANT-001-1700000000000-001`
+**Example:** `VIKASA-PLANT-001-B42-305000-001`
 
 **Properties:**
-- Deterministic: based on plant_id, millis() timestamp, and sequence counter
+- Deterministic: based on plant_id, a boot counter, millis() timestamp, and sequence counter
 - Unique within a session: sequence increments per reading, resets on timestamp change
+- Unique across reboots: `BOOT_ID` is a counter stored in NVS (`vikasa/boot_id`) and incremented once per boot, so IDs from before a reboot never repeat
+- Always ≤ 64 characters: a long plant ID is shortened to fit the backend pattern instead of failing
 - Backend-compatible: matches pattern `^[A-Z0-9-]{1,64}$`
 - Firebase-suitable: enables duplicate detection
 - **Not cryptographically unique** - explicitly documented
