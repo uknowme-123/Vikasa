@@ -22,8 +22,8 @@ function StatusIndicator({ label, status }: StatusIndicatorProps) {
     },
     unknown: {
       dot: 'bg-surface-500',
-      text: 'text-surface-500',
-      label: 'unknown',
+      text: 'text-surface-700',
+      label: 'not reported',
     },
   }
 
@@ -59,11 +59,11 @@ export function Header({ onMenuClick, status }: { onMenuClick: () => void; statu
       <div className="ml-auto flex min-w-0 items-center justify-end gap-2 sm:gap-3 lg:gap-4">
         <ProviderSwitcher />
 
-        <div className="hidden items-center gap-2 lg:flex">
+        {apiConnected && <div className="hidden items-center gap-2 lg:flex">
           <StatusIndicator label="API" status={status?.api ?? 'unknown'} />
           <StatusIndicator label="ESP32" status={status?.esp32 ?? 'unknown'} />
           <StatusIndicator label="Storage" status={status?.storageHealthy ? 'connected' : 'unknown'} />
-        </div>
+        </div>}
 
         <div className="flex items-center gap-2 ml-1 md:ml-3">
 

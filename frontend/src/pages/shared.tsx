@@ -5,7 +5,7 @@ import { displayValue, getRawNDVIEstimate, hasCalibratedReflectance, type Sensor
 import { AlertBanner } from '../components/ui/AlertBanner'
 import { statusBadge } from './pageUtils'
 
-export function DemoNotice() { return getDataProvider().mode !== 'demo' ? null : <AlertBanner variant="warning" title="DEMO DATA">Simulated values are shown for interface demonstration only. No physical hardware, storage backend, or validated ML result is connected.</AlertBanner> }
+export function DemoNotice() { return getDataProvider().mode !== 'demo' ? null : <p role="note" className="rounded-lg border border-amber-500/25 bg-amber-950/20 px-3 py-2 text-xs text-amber-200"><span className="font-semibold text-amber-300">Demo data</span> · Simulated values for demonstration only. No hardware, storage backend or validated ML result is connected.</p> }
 export function PlantPicker({ plantIds, value, onChange }: { plantIds: string[]; value?: string; onChange: (plantId: string) => void }) {
   if (plantIds.length < 2) return null
   return <label className="flex items-center gap-2">

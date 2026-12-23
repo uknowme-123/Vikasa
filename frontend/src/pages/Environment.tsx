@@ -48,9 +48,9 @@ export function Environment() {
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Temperature" value={item?.temperature_c} unit="°C" trend={temperatureTrend} iconColor="amber" icon={<Thermometer className="h-5 w-5" />} />
-        <MetricCard label="Humidity" value={item?.humidity_pct} unit="%" trend={humidityTrend} iconColor="blue" icon={<Droplets className="h-5 w-5" />} />
+        <MetricCard label="Humidity" value={item?.humidity_pct} unit="%" precision={0} trend={humidityTrend} iconColor="blue" icon={<Droplets className="h-5 w-5" />} />
         <MetricCard label={soil.label} value={soil.value} unit={soil.unit} precision={0} trend={moistureTrend} iconColor="green" icon={<Gauge className="h-5 w-5" />} />
-        <MetricCard label="Ambient light" value={item?.ambient_light_raw} unit="ADC" iconColor="violet" icon={<Sun className="h-5 w-5" />} />
+        <MetricCard label="Ambient light" value={item?.ambient_light_raw} unit="ADC" precision={0} iconColor="violet" icon={<Sun className="h-5 w-5" />} />
       </div>
     </section>
 
@@ -75,7 +75,7 @@ export function Environment() {
         <CardHeader><p className="sensor-label">Sensor status</p><h2 className="mt-1 text-lg font-semibold text-surface-950">Data availability</h2></CardHeader>
         <CardBody className="space-y-4">
           <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-sm text-surface-500"><Database className="h-4 w-4" /> API</span><StatusPill label="provider" status={systemStatus?.api ?? 'unknown'} size="sm" /></div>
-          <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-sm text-surface-500"><Thermometer className="h-4 w-4" /> Environmental sensors</span><StatusPill label="individual status unavailable" status="unknown" size="sm" /></div>
+          <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-sm text-surface-500"><Thermometer className="h-4 w-4" /> Environmental sensors</span><StatusPill label="per sensor" status="unknown" size="sm" /></div>
           <div className="flex items-center justify-between"><span className="flex items-center gap-2 text-sm text-surface-500"><Radio className="h-4 w-4" /> Data mode</span><Badge variant={providerMode === 'demo' ? 'warning' : 'info'}>{providerMode === 'demo' ? 'Demo / simulated' : 'API'}</Badge></div>
           <p className="border-t border-surface-300 pt-4 text-xs leading-5 text-surface-500">Individual environmental sensor connectivity is not reported by the current provider.</p>
         </CardBody>

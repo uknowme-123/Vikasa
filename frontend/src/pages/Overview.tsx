@@ -59,8 +59,8 @@ export function Overview() {
         <PlantPicker plantIds={plantIds} value={plantId} onChange={setPlantId} />
         <Badge variant={providerMode === 'demo' ? 'warning' : 'info'}>{providerMode === 'demo' ? 'Demo data' : 'API data'}</Badge>
         {providerMode === 'api' && <FreshnessBadge timestamp={latest(readings)?.timestamp} />}
-        <StatusPill label="API" status={overviewStatus(systemStatus?.api)} size="sm" />
-        <StatusPill label="ESP32" status={overviewStatus(systemStatus?.esp32)} size="sm" />
+        {providerMode === 'api' && <StatusPill label="API" status={overviewStatus(systemStatus?.api)} size="sm" />}
+        {providerMode === 'api' && <StatusPill label="ESP32" status={overviewStatus(systemStatus?.esp32)} size="sm" />}
       </div>
     </div>
 
