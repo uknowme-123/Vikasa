@@ -8,8 +8,9 @@ from flask_cors import CORS
 from backend.app.config import config
 from backend.app.utils.logging import get_logger, setup_logging
 from backend.app.utils.errors import ConfigurationError, register_error_handlers
+from backend.app.routes.devices import device_alerts, register_device_routes
 from backend.app.routes.health import register_health_routes
-from backend.app.routes.operations import register_operations_routes
+from backend.app.routes.operations import data_quality_alerts, latest_by_plant, register_operations_routes
 from backend.app.routes.sensor_data import register_sensor_routes
 
 
@@ -65,9 +66,7 @@ def create_app() -> Flask:
     # Create and initialize storage
     storage = create_storage_service()
 
-    @app.before_request
-    def before_request():
-        """Initialize storage on first request."""
+    def ensure_storage():
         if not getattr(storage, "_initialized", False):
             import asyncio
             try:
@@ -76,6 +75,8 @@ def create_app() -> Flask:
             except Exception as e:
                 logger.error(f"Storage initialization failed: {e}")
                 raise
+
+    app.before_request(ensure_storage)
 
     @app.teardown_appcontext
     def close_storage(exception=None):
@@ -86,6 +87,19 @@ def create_app() -> Flask:
     app.register_blueprint(register_health_routes(storage))
     app.register_blueprint(register_sensor_routes(storage))
     app.register_blueprint(register_operations_routes(storage))
+    app.register_blueprint(register_device_routes())
+
+    from backend.app.services.telegram import get_telegram_service
+    telegram = get_telegram_service()
+    if telegram and telegram._initialized:
+        from backend.app.services.alert_notifier import start_alert_notifier
+
+        def collect_alerts(now):
+            ensure_storage()
+            return device_alerts(now) + data_quality_alerts(latest_by_plant(storage), now)
+
+        start_alert_notifier(collect_alerts, telegram)
+        logger.info("Telegram alerts enabled")
 
     # Store storage instance for access in routes
     app.storage = storage

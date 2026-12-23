@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, request
 
+from backend.app.routes.devices import device_alerts, device_snapshot
 from backend.app.schemas.responses import ResponseEnvelope
 from backend.app.schemas.sensor import SensorReadingResponse
 from backend.app.services.storage import PaginationParams, StorageService
@@ -16,21 +17,27 @@ STALE_AFTER_MINUTES = 10
 UNSYNCED_FLAG = "device clock unsynced"
 
 
-def latest_by_plant(storage: StorageService) -> dict[str, tuple[SensorReadingResponse, int]]:
-    """Newest reading and reading count per plant, walking every page so nothing is cut off at 1000.
-    shortcut: reads the whole dataset per call, move to a per-plant aggregate when readings reach ~100k"""
-    latest: dict[str, tuple[SensorReadingResponse, int]] = {}
+def walk_readings(storage: StorageService):
+    """Yield every stored reading page by page, so nothing is cut off at the 1000-row page cap.
+    shortcut: reads the whole dataset per call, move to per-plant aggregates when readings reach ~100k"""
     page, seen = 1, 0
     while True:
         batch, total = asyncio.run(storage.list_readings(PaginationParams(page=page, page_size=1000)))
-        for reading in batch:
-            current = latest.get(reading.plant_id)
-            newest = reading if current is None or reading.timestamp > current[0].timestamp else current[0]
-            latest[reading.plant_id] = (newest, (current[1] if current else 0) + 1)
+        yield from batch
         seen += len(batch)
         if not batch or seen >= total:
-            return latest
+            return
         page += 1
+
+
+def latest_by_plant(storage: StorageService) -> dict[str, tuple[SensorReadingResponse, int]]:
+    """Newest reading and reading count per plant."""
+    latest: dict[str, tuple[SensorReadingResponse, int]] = {}
+    for reading in walk_readings(storage):
+        current = latest.get(reading.plant_id)
+        newest = reading if current is None or reading.timestamp > current[0].timestamp else current[0]
+        latest[reading.plant_id] = (newest, (current[1] if current else 0) + 1)
+    return latest
 
 
 def data_quality_alerts(latest: dict[str, tuple[SensorReadingResponse, int]], now: datetime) -> list[dict]:
@@ -102,13 +109,15 @@ def register_operations_routes(storage: StorageService) -> Blueprint:
         correlation_id = get_correlation_id() or request.headers.get("X-Correlation-ID")
         try:
             stats = asyncio.run(storage.health_check())
+            devices = device_snapshot(datetime.now(timezone.utc))
             status = {
                 "api": "connected" if stats.is_healthy else "disconnected",
                 "storage_backend": stats.backend_type,
                 "storage_healthy": stats.is_healthy,
-                "esp32": "unknown",
-                "last_sync": None,
-                "hardware_note": "ESP32 connectivity has not been verified.",
+                # From device heartbeats; unknown until one has checked in since the API started.
+                "esp32": "unknown" if not devices else "connected" if any(d["online"] for d in devices) else "disconnected",
+                "last_sync": max((d["last_seen"] for d in devices), default=None),
+                "devices": devices,
             }
             response = ResponseEnvelope.success_response(
                 status, request_id=correlation_id
@@ -126,7 +135,8 @@ def register_operations_routes(storage: StorageService) -> Blueprint:
         """Data-quality alerts derived from stored readings."""
         correlation_id = get_correlation_id() or request.headers.get("X-Correlation-ID")
         try:
-            alerts = data_quality_alerts(latest_by_plant(storage), datetime.now(timezone.utc))
+            now = datetime.now(timezone.utc)
+            alerts = device_alerts(now) + data_quality_alerts(latest_by_plant(storage), now)
         except VikasaError:
             raise
         except Exception as error:

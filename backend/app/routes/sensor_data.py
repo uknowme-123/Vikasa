@@ -1,9 +1,11 @@
 """Sensor data routes for Vikāsa API."""
 
+import csv
 import hmac
+import io
 from datetime import datetime
 from typing import Optional
-from flask import Blueprint, request
+from flask import Blueprint, Response, request
 from backend.app.config import config
 from backend.app.services.storage import StorageService, PaginationParams
 from backend.app.services.validation import validate_sensor_reading, validate_pagination_params
@@ -14,6 +16,15 @@ from backend.app.utils.logging import get_logger, get_correlation_id, set_correl
 
 
 logger = get_logger(__name__)
+
+# Same columns and order as ml/data_validation/schema.py EXPECTED_COLUMNS and the dashboard CSV inspector.
+CSV_COLUMNS = [
+    "reading_id", "plant_id", "session_id", "timestamp", "species", "stress_type",
+    "health_label", "label_evidence", "red_raw", "nir_raw", "red_dark", "nir_dark",
+    "red_reference", "nir_reference", "red_reflectance", "nir_reflectance", "ndvi",
+    "temperature_c", "humidity_pct", "soil_moisture_raw", "soil_moisture_pct",
+    "ambient_light_raw", "operator_id", "notes",
+]
 
 sensor_bp = Blueprint("sensor_data", __name__, url_prefix="/api")
 
@@ -209,5 +220,18 @@ def register_sensor_routes(storage: StorageService) -> Blueprint:
         except Exception as e:
             logger.error("Failed to get plant status", extra={"error": str(e)})
             raise StorageError(f"Failed to retrieve plant status: {e}")
+
+    @blueprint.route("/readings/export.csv", methods=["GET"])
+    def export_readings_csv():
+        """Every stored reading as CSV, oldest first, in the column order the ML pipeline expects."""
+        from backend.app.routes.operations import walk_readings  # operations imports this module
+        out = io.StringIO()
+        writer = csv.DictWriter(out, fieldnames=CSV_COLUMNS)
+        writer.writeheader()
+        for reading in sorted(walk_readings(storage), key=lambda reading: reading.timestamp):
+            row = reading.model_dump(mode="json")
+            writer.writerow({column: "" if row.get(column) is None else row[column] for column in CSV_COLUMNS})
+        return Response(out.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=vikasa-readings.csv"})
 
     return blueprint

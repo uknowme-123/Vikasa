@@ -349,7 +349,9 @@ Get the latest reading and status for a specific plant.
 
 #### GET `/api/system/status`
 
-Get system health status without claiming hardware connectivity.
+Storage health plus what each ESP32 last reported in its heartbeat. `esp32` is `unknown` until a
+device has checked in since the API started, then `connected` if any device checked in within
+3 minutes, else `disconnected`.
 
 **Response** (200 OK):
 ```json
@@ -357,16 +359,35 @@ Get system health status without claiming hardware connectivity.
   "success": true,
   "data": {
     "api": "connected",
-    "storage_backend": "memory",
+    "storage_backend": "supabase",
     "storage_healthy": true,
-    "esp32": "unknown",
-    "firebase": "unknown",
-    "last_sync": null,
-    "hardware_note": "ESP32 connectivity has not been verified.",
-    "firebase_note": "Firebase connectivity is not claimed by this endpoint."
+    "esp32": "connected",
+    "last_sync": "2026-12-23T10:41:00+00:00",
+    "devices": [{
+      "plant_id": "PLANT-001", "online": true, "last_seen": "2026-12-23T10:41:00+00:00",
+      "pending_command": null, "firmware_version": "0.1.0", "wifi_rssi": -61,
+      "optical_calibrated": true, "red_reference": 3800, "nir_reference": 3950, "calibration_error": ""
+    }]
   }
 }
 ```
+
+---
+
+### Devices
+
+#### POST `/api/devices/heartbeat` (X-API-Key)
+
+Sent by the firmware every 60 s with its status JSON; `plant_id` is required, unknown fields are
+dropped. The reply hands over a queued command once: `{"data": {"command": "calibrate"}}` or
+`{"data": {"command": null}}`.
+
+#### POST `/api/devices/<plant_id>/commands` (X-API-Key)
+
+Body `{"command": "calibrate"}` → 202. The device runs it at its next heartbeat; `pending_command`
+in the status stays set until the heartbeat after that, which carries the result.
+
+Device state is kept in process memory, so run the API with one gunicorn worker.
 
 ---
 
@@ -374,20 +395,32 @@ Get system health status without claiming hardware connectivity.
 
 #### GET `/api/alerts`
 
-Get alert history. Currently returns empty as alert generation is not implemented.
+Data-quality alerts derived from stored readings and heartbeats: `Device offline`,
+`No recent reading` (10 min), `Device clock not synced`, `Calibration pending` (info).
+When `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` are set, the API checks every minute and sends
+each warning/critical alert to Telegram once when it starts and once when it clears.
 
 **Response** (200 OK):
 ```json
 {
   "success": true,
   "data": {
-    "alerts": [],
-    "total": 0,
-    "generated": false,
-    "message": "Alert generation is not implemented."
+    "alerts": [{"id": "offline-PLANT-001", "severity": "warning", "plantId": "PLANT-001",
+                "timestamp": "2026-12-23T10:41:00+00:00", "title": "Device offline", "detail": "..."}],
+    "total": 1,
+    "generated": true
   }
 }
 ```
+
+---
+
+### CSV Export
+
+#### GET `/api/readings/export.csv`
+
+Every stored reading, oldest first, with the 24 columns of `ml/data_validation/schema.py`
+(`EXPECTED_COLUMNS`). Empty cells mean "not measured".
 
 ---
 
@@ -538,7 +571,8 @@ The app refuses to start with `STORAGE_BACKEND=memory` outside development, beca
 gunicorn worker would keep its own copy of the data and lose it on restart.
 
 ```bash
-gunicorn -w 4 -b 0.0.0.0:5000 "backend.app:create_app()"
+# One worker: device heartbeats and the Telegram notifier live in process memory.
+gunicorn -w 1 --threads 8 -b 0.0.0.0:5000 "backend.app:create_app()"
 ```
 
 ---
@@ -556,7 +590,7 @@ STORAGE_BACKEND=memory pytest backend/tests/test_readings_api.py -v
 STORAGE_BACKEND=memory pytest backend/tests/ --cov=backend.app
 ```
 
-All 57 tests should pass.
+All tests should pass.
 
 ---
 

@@ -106,3 +106,11 @@ def mock_firebase_db():
     mock_ref.get = MagicMock(return_value=None)
     mock_ref.set = MagicMock()
     return mock_ref
+
+@pytest.fixture(autouse=True)
+def _fresh_device_state():
+    """Device heartbeats live in module memory; keep tests independent."""
+    from backend.app.routes.devices import reset_devices
+    reset_devices()
+    yield
+    reset_devices()
