@@ -1,11 +1,14 @@
 """Pydantic schemas for Vikāsa sensor data matching CSV template."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
-from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
 import re
 
 from backend.app.config import config
+
+# Fixed class vocabulary; keep in sync with ml/data_validation/schema.py
+ALLOWED_HEALTH_LABELS = ("healthy", "moderate", "severe")
 
 
 class SensorReadingBase(BaseModel):
@@ -55,6 +58,13 @@ class SensorReadingBase(BaseModel):
     # Metadata
     operator_id: str = Field(..., min_length=1, max_length=64, description="Operator identifier")
     notes: Optional[str] = Field(None, max_length=512, description="Additional notes")
+
+    @field_validator("timestamp")
+    @classmethod
+    def assume_utc(cls, v: datetime) -> datetime:
+        """Store and compare every timestamp as timezone-aware; no offset means UTC.
+        Also covers older stored rows, so sorting never mixes naive and aware values."""
+        return v.replace(tzinfo=timezone.utc) if v.tzinfo is None else v
 
     @field_validator("red_reflectance", "nir_reflectance", "soil_moisture_pct", "humidity_pct")
     @classmethod
@@ -120,6 +130,18 @@ class SensorReadingCreate(SensorReadingBase):
             raise ValueError(f"reading_id must match pattern: {pattern}")
         return v
 
+    @field_validator("health_label")
+    @classmethod
+    def validate_health_label(cls, v: Optional[str]) -> Optional[str]:
+        """Normalise case and reject labels outside the training classes (new readings only,
+        so rows stored before this check still load)."""
+        if v is None or not v.strip():
+            return None
+        v = v.strip().lower()
+        if v not in ALLOWED_HEALTH_LABELS:
+            raise ValueError(f"health_label must be one of {list(ALLOWED_HEALTH_LABELS)}")
+        return v
+
 
 class SensorReadingResponse(SensorReadingBase):
     """Schema for sensor reading responses (includes server-generated fields)."""
@@ -127,8 +149,7 @@ class SensorReadingResponse(SensorReadingBase):
     reading_id: str = Field(..., description="Unique reading identifier")
     created_at: datetime = Field(..., description="Server-side creation timestamp")
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SensorReadingListResponse(BaseModel):
@@ -151,5 +172,4 @@ class HealthResponse(BaseModel):
     storage_healthy: bool = Field(..., description="Whether the storage provider is healthy")
     storage: dict = Field(..., description="Storage backend status")
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

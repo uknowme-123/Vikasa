@@ -1,6 +1,7 @@
 """Dashboard summary, system-status, and alert endpoints."""
 
 import asyncio
+from datetime import datetime, timezone
 
 from flask import Blueprint, request
 
@@ -9,6 +10,55 @@ from backend.app.schemas.sensor import SensorReadingResponse
 from backend.app.services.storage import PaginationParams, StorageService
 from backend.app.utils.errors import StorageError, VikasaError
 from backend.app.utils.logging import get_correlation_id
+
+
+STALE_AFTER_MINUTES = 10
+UNSYNCED_FLAG = "device clock unsynced"
+
+
+def latest_by_plant(storage: StorageService) -> dict[str, tuple[SensorReadingResponse, int]]:
+    """Newest reading and reading count per plant, walking every page so nothing is cut off at 1000.
+    shortcut: reads the whole dataset per call, move to a per-plant aggregate when readings reach ~100k"""
+    latest: dict[str, tuple[SensorReadingResponse, int]] = {}
+    page, seen = 1, 0
+    while True:
+        batch, total = asyncio.run(storage.list_readings(PaginationParams(page=page, page_size=1000)))
+        for reading in batch:
+            current = latest.get(reading.plant_id)
+            newest = reading if current is None or reading.timestamp > current[0].timestamp else current[0]
+            latest[reading.plant_id] = (newest, (current[1] if current else 0) + 1)
+        seen += len(batch)
+        if not batch or seen >= total:
+            return latest
+        page += 1
+
+
+def data_quality_alerts(latest: dict[str, tuple[SensorReadingResponse, int]], now: datetime) -> list[dict]:
+    """Factual alerts about the data itself; no agronomic or health judgements."""
+    alerts = []
+    for plant_id, (reading, _count) in latest.items():
+        stamp = reading.timestamp.isoformat()
+        age_min = int((now - reading.timestamp).total_seconds() // 60)
+        if age_min >= STALE_AFTER_MINUTES:
+            alerts.append({
+                "id": f"stale-{plant_id}", "severity": "warning", "plantId": plant_id, "timestamp": stamp,
+                "title": "No recent reading",
+                "detail": f"Last reading from {plant_id} was {age_min} min ago (threshold {STALE_AFTER_MINUTES} min). Check device power and Wi-Fi.",
+            })
+        if reading.notes and UNSYNCED_FLAG in reading.notes:
+            alerts.append({
+                "id": f"unsynced-{reading.reading_id}", "severity": "warning", "plantId": plant_id, "timestamp": stamp,
+                "title": "Device clock not synced",
+                "detail": "Latest reading was stamped with server receive time because the device had no NTP time.",
+            })
+        if (reading.red_raw is not None or reading.nir_raw is not None) and reading.red_reflectance is None:
+            alerts.append({
+                "id": f"calibration-{plant_id}", "severity": "info", "plantId": plant_id, "timestamp": stamp,
+                "title": "Calibration pending",
+                "detail": f"{plant_id} has raw optical counts but no calibrated reflectance, so NDVI cannot be validated.",
+            })
+    severity_rank = {"critical": 0, "warning": 1, "info": 2}
+    return sorted(alerts, key=lambda alert: (severity_rank[alert["severity"]], alert["plantId"]))
 
 
 def register_operations_routes(storage: StorageService) -> Blueprint:
@@ -21,25 +71,16 @@ def register_operations_routes(storage: StorageService) -> Blueprint:
         """Summarize only plants represented by stored readings."""
         correlation_id = get_correlation_id() or request.headers.get("X-Correlation-ID")
         try:
-            readings, _ = asyncio.run(
-                storage.list_readings(PaginationParams(page=1, page_size=1000))
-            )
-            grouped: dict[str, list[SensorReadingResponse]] = {}
-            for reading in readings:
-                grouped.setdefault(reading.plant_id, []).append(reading)
-
-            summaries = []
-            for plant_id, plant_readings in grouped.items():
-                latest = max(plant_readings, key=lambda reading: reading.timestamp)
-                summaries.append(
-                    {
-                        "plant_id": plant_id,
-                        "species": latest.species,
-                        "latest_timestamp": latest.timestamp,
-                        "health_label": latest.health_label,
-                        "reading_count": len(plant_readings),
-                    }
-                )
+            summaries = [
+                {
+                    "plant_id": plant_id,
+                    "species": latest.species,
+                    "latest_timestamp": latest.timestamp,
+                    "health_label": latest.health_label,
+                    "reading_count": count,
+                }
+                for plant_id, (latest, count) in latest_by_plant(storage).items()
+            ]
 
             summaries.sort(
                 key=lambda summary: summary["latest_timestamp"], reverse=True
@@ -82,15 +123,16 @@ def register_operations_routes(storage: StorageService) -> Blueprint:
 
     @blueprint.route("/alerts", methods=["GET"])
     def get_alerts():
-        """Return the truthful empty alert collection until alert rules exist."""
+        """Data-quality alerts derived from stored readings."""
         correlation_id = get_correlation_id() or request.headers.get("X-Correlation-ID")
+        try:
+            alerts = data_quality_alerts(latest_by_plant(storage), datetime.now(timezone.utc))
+        except VikasaError:
+            raise
+        except Exception as error:
+            raise StorageError(f"Failed to evaluate alerts: {error}") from error
         response = ResponseEnvelope.success_response(
-            {
-                "alerts": [],
-                "total": 0,
-                "generated": False,
-                "message": "Alert generation is not implemented.",
-            },
+            {"alerts": alerts, "total": len(alerts), "generated": True},
             request_id=correlation_id,
         )
         return response.model_dump(mode="json"), 200

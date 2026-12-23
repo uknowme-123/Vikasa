@@ -1,11 +1,13 @@
 """Vikāsa Flask application factory."""
 
+import os
+
 from flask import Flask
 from flask_cors import CORS
 
 from backend.app.config import config
-from backend.app.utils.logging import setup_logging
-from backend.app.utils.errors import register_error_handlers
+from backend.app.utils.logging import get_logger, setup_logging
+from backend.app.utils.errors import ConfigurationError, register_error_handlers
 from backend.app.routes.health import register_health_routes
 from backend.app.routes.operations import register_operations_routes
 from backend.app.routes.sensor_data import register_sensor_routes
@@ -22,9 +24,22 @@ def create_storage_service():
             url=config.supabase_url,
             key=config.supabase_service_role_key,
         )
-    else:
-        from backend.app.services.memory_storage import InMemoryStorage
-        return InMemoryStorage()
+    if config.storage_backend != "memory":
+        # A typo must not silently fall back to a store that loses everything on restart.
+        raise ConfigurationError(
+            f"Unknown STORAGE_BACKEND '{config.storage_backend}'; use supabase, firebase or memory"
+        )
+    if config.flask_env != "development":
+        # Memory storage is wiped on restart and not shared between gunicorn workers.
+        raise ConfigurationError(
+            "STORAGE_BACKEND=memory is only allowed with FLASK_ENV=development; "
+            "set STORAGE_BACKEND to supabase or firebase"
+        )
+    get_logger().warning(
+        "Using in-memory storage: readings are lost on restart and not shared between workers"
+    )
+    from backend.app.services.memory_storage import InMemoryStorage
+    return InMemoryStorage()
 
 
 def create_app() -> Flask:
@@ -39,11 +54,10 @@ def create_app() -> Flask:
     logger = setup_logging()
 
     # Configure CORS
-    CORS(
-        app,
-        origins=[config.cors_origin, "http://127.0.0.1:5173"],
-        supports_credentials=True,
-    )
+    # CORS_ORIGIN accepts a comma-separated list (e.g. local dev + deployed frontend).
+    # No cookies are used, so credentials stay off.
+    origins = [origin.strip().rstrip("/") for origin in config.cors_origin.split(",") if origin.strip()]
+    CORS(app, origins=origins + ["http://127.0.0.1:5173"])
 
     # Register error handlers
     register_error_handlers(app)
@@ -102,7 +116,8 @@ def main():
         app.run(
             host=config.api_host,
             port=config.api_port,
-            debug=config.flask_env == "development",
+            # The server listens on the LAN for the ESP32, so the debugger is opt-in only.
+            debug=os.getenv("FLASK_DEBUG", "").lower() in {"1", "true"},
             use_reloader=False,
         )
     finally:

@@ -533,6 +533,10 @@ The API will be available at `http://127.0.0.1:5000/api`
 
 ### Production
 
+Set `FLASK_ENV=production`, `STORAGE_BACKEND=supabase` (or `firebase`) and `INGEST_API_KEY` first.
+The app refuses to start with `STORAGE_BACKEND=memory` outside development, because each
+gunicorn worker would keep its own copy of the data and lose it on restart.
+
 ```bash
 gunicorn -w 4 -b 0.0.0.0:5000 "backend.app:create_app()"
 ```
