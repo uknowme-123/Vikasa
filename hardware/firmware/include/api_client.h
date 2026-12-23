@@ -55,6 +55,11 @@ void api_client_set_url(ApiClient* client, const char* base_url, const char* end
 ApiResponseCode api_client_send_reading(ApiClient* client, const SensorReading* reading);
 
 // Get last response code
+// POST the device status JSON to <API_BASE_URL>/devices/heartbeat.
+// command_out receives a queued command ("calibrate") or "" when none is waiting.
+ApiResponseCode api_client_send_heartbeat(ApiClient* client, const char* status_json,
+                                          char* command_out, size_t command_size);
+
 int api_client_get_last_response_code(const ApiClient* client);
 
 // Get last error message

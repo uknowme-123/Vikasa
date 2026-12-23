@@ -237,6 +237,20 @@ static bool optical_set_leds(OpticalSensorDriver* drv, bool red_on, bool nir_on)
     return true;
 }
 
+static OpticalReading stored_reference(OpticalChannel channel, uint16_t raw) {
+    OpticalReading reading = {};
+    reading.channel = channel;
+    reading.timestamp_ms = millis();
+    if (raw == 0) {
+        strncpy(reading.error_message, "Not calibrated: run white-card calibration", sizeof(reading.error_message) - 1);
+        return reading;
+    }
+    reading.valid = true;
+    reading.adc_raw = raw;
+    reading.voltage = ads1115_voltage_from_raw((int16_t)raw);
+    return reading;
+}
+
 static bool optical_measure_all(OpticalSensorDriver* drv,
                                      OpticalReading* red_raw,
                                      OpticalReading* nir_raw,
@@ -246,7 +260,7 @@ static bool optical_measure_all(OpticalSensorDriver* drv,
                                      OpticalReading* nir_ref) {
     if (!drv || !drv->initialized) return false;
     
-    // Sequence: Dark → Reference → Sample (with LEDs on)
+    // Sequence: Dark (LEDs off) → Sample (LEDs on); reference comes from the stored white-card calibration
     
     // 1. Dark readings (LEDs off)
     if (!drv->set_leds(drv, false, false)) return false;
@@ -259,27 +273,61 @@ static bool optical_measure_all(OpticalSensorDriver* drv,
         return false;
     }
     
-    // 2. Reference readings (LEDs on, reference standard in place)
+    // 2. Sample readings (LEDs on, leaf in place)
     if (!drv->set_leds(drv, true, true)) return false;
     delay(50);  // LED warm-up + settling
-    
-    if (red_ref) *red_ref = drv->read_channel(drv, OPTICAL_RED_REFERENCE);
-    if (nir_ref) *nir_ref = drv->read_channel(drv, OPTICAL_NIR_REFERENCE);
-    if ((red_ref && !red_ref->valid) || (nir_ref && !nir_ref->valid)) {
-        drv->set_leds(drv, false, false);
-        return false;
-    }
-    
-    // 3. Sample readings (LEDs on, leaf in place)
-    // In real implementation, this would require moving the reference standard
-    // For stub, we use the same channels
     if (red_raw) *red_raw = drv->read_channel(drv, OPTICAL_RED);
     if (nir_raw) *nir_raw = drv->read_channel(drv, OPTICAL_NIR);
     
     // Turn off LEDs
     if (!drv->set_leds(drv, false, false)) return false;
+
+    // 3. Reference: the stored white-card reading. Until it exists the reference stays invalid,
+    //    so no reflectance or NDVI is reported (reading the leaf twice is not a reference).
+    if (red_ref) *red_ref = stored_reference(OPTICAL_RED_REFERENCE, drv->red_reference_raw);
+    if (nir_ref) *nir_ref = stored_reference(OPTICAL_NIR_REFERENCE, drv->nir_reference_raw);
+
     if ((red_raw && !red_raw->valid) || (nir_raw && !nir_raw->valid)) return false;
     
+    return true;
+}
+
+bool optical_capture_reference(OpticalSensorDriver* drv, char* error, size_t error_size) {
+    const int samples = 8;
+    // Sanity floor (~37 mV at the default ADS1115 gain): below it the card is missing or an LED is off.
+    const uint16_t min_signal_over_dark = 200;
+    if (!drv || !drv->initialized) {
+        snprintf(error, error_size, "Optical sensor not initialized");
+        return false;
+    }
+    drv->set_leds(drv, false, false);
+    delay(10);
+    const OpticalReading red_dark = drv->read_channel(drv, OPTICAL_RED_DARK);
+    const OpticalReading nir_dark = drv->read_channel(drv, OPTICAL_NIR_DARK);
+    drv->set_leds(drv, true, true);
+    delay(50);
+    uint32_t red_sum = 0, nir_sum = 0;
+    bool ok = red_dark.valid && nir_dark.valid;
+    for (int i = 0; ok && i < samples; i++) {
+        const OpticalReading red = drv->read_channel(drv, OPTICAL_RED);
+        const OpticalReading nir = drv->read_channel(drv, OPTICAL_NIR);
+        ok = red.valid && nir.valid;
+        red_sum += red.adc_raw;
+        nir_sum += nir.adc_raw;
+    }
+    drv->set_leds(drv, false, false);
+    if (!ok) {
+        snprintf(error, error_size, "ADC read failed during calibration");
+        return false;
+    }
+    const uint16_t red = red_sum / samples, nir = nir_sum / samples;
+    if (red < red_dark.adc_raw + min_signal_over_dark || nir < nir_dark.adc_raw + min_signal_over_dark) {
+        snprintf(error, error_size, "Reference too dim (red %u, NIR %u): is the white card in place?", red, nir);
+        return false;
+    }
+    drv->red_reference_raw = red;
+    drv->nir_reference_raw = nir;
+    error[0] = '\0';
     return true;
 }
 

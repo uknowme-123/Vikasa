@@ -3,6 +3,7 @@
 
 #include "api_client.h"
 #include <WiFiClient.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <string.h>
 #include <stdio.h>
@@ -61,6 +62,31 @@ static void build_url(const ApiClient* client, char* buffer, size_t buffer_size)
     snprintf(buffer, buffer_size, "%.*s%s", (int)base_len, base, ep);
 }
 
+// Opens `url` over plain HTTP or certificate-verified HTTPS.
+static bool http_begin(ApiClient* client, HTTPClient& http, WiFiClient& plain, WiFiClientSecure& tls, const char* url) {
+    if (strncmp(url, "https://", 8) != 0) return http.begin(plain, url);
+#ifdef API_ROOT_CA
+    tls.setCACert(API_ROOT_CA);
+    return http.begin(tls, url);
+#else
+    // Never send the API key over a TLS connection whose server nobody verified.
+    (void)tls;
+    strncpy(client->last_error_message, "HTTPS URL needs API_ROOT_CA in secrets.h",
+            sizeof(client->last_error_message) - 1);
+    client->last_error_message[sizeof(client->last_error_message) - 1] = '\0';
+    return false;
+#endif
+}
+
+static void add_headers(HTTPClient& http) {
+    http.addHeader("Content-Type", "application/json");
+    http.addHeader("Accept", "application/json");
+    http.addHeader("User-Agent", "Vikasa-ESP32/" FIRMWARE_VERSION);
+#ifdef API_KEY
+    http.addHeader("X-API-Key", API_KEY);  // must match backend INGEST_API_KEY
+#endif
+}
+
 // Send sensor reading with retry logic
 ApiResponseCode api_client_send_reading(ApiClient* client, const SensorReading* reading) {
     if (!client || !reading) {
@@ -102,17 +128,13 @@ ApiResponseCode api_client_send_reading(ApiClient* client, const SensorReading* 
         client->last_request_ms = millis();
         
         WiFiClient wifi_client;
+        WiFiClientSecure tls_client;
         HTTPClient http;
         
         // Configure HTTP client
-        http.begin(wifi_client, url);
+        if (!http_begin(client, http, wifi_client, tls_client, url)) return API_INVALID_CONFIG;
         http.setTimeout(client->request_timeout_ms);
-        http.addHeader("Content-Type", "application/json");
-        http.addHeader("Accept", "application/json");
-        http.addHeader("User-Agent", "Vikasa-ESP32/" FIRMWARE_VERSION);
-#ifdef API_KEY
-        http.addHeader("X-API-Key", API_KEY);  // must match backend INGEST_API_KEY
-#endif
+        add_headers(http);
         
         // Send POST request
 #if DEVELOPMENT_MODE || defined(VIKASA_SERIAL_DIAGNOSTICS)
@@ -209,6 +231,40 @@ ApiResponseCode api_client_send_reading(ApiClient* client, const SensorReading* 
     
     // Should not reach here, but safety net
     return API_NETWORK_ERROR;
+}
+
+ApiResponseCode api_client_send_heartbeat(ApiClient* client, const char* status_json,
+                                          char* command_out, size_t command_size) {
+    if (!client || !status_json || !command_out || command_size == 0) return API_INVALID_CONFIG;
+    command_out[0] = '\0';
+    if (WiFi.status() != WL_CONNECTED) return API_NOT_CONNECTED;
+
+    char url[256];
+    size_t base_len = strlen(client->base_url);
+    if (base_len > 0 && client->base_url[base_len - 1] == '/') base_len--;
+    snprintf(url, sizeof(url), "%.*s/devices/heartbeat", (int)base_len, client->base_url);
+
+    WiFiClient wifi_client;
+    WiFiClientSecure tls_client;
+    HTTPClient http;
+    if (!http_begin(client, http, wifi_client, tls_client, url)) return API_INVALID_CONFIG;
+    http.setTimeout(client->request_timeout_ms);
+    add_headers(http);
+    const int http_code = http.POST(reinterpret_cast<uint8_t*>(const_cast<char*>(status_json)), strlen(status_json));
+    String body = http_code > 0 ? http.getString() : String();
+    http.end();
+    client->last_response_code = http_code;
+
+    if (http_code != 200) {
+        snprintf(client->last_error_message, sizeof(client->last_error_message), "Heartbeat HTTP %d", http_code);
+        return http_code <= 0 ? API_NETWORK_ERROR : API_SERVER_ERROR;
+    }
+    // Reply is {"data":{"command":"calibrate"|null},...}; calibrate is the only command.
+    if (body.indexOf("\"calibrate\"") >= 0) {
+        strncpy(command_out, "calibrate", command_size - 1);
+        command_out[command_size - 1] = '\0';
+    }
+    return API_SUCCESS;
 }
 
 int api_client_get_last_response_code(const ApiClient* client) {

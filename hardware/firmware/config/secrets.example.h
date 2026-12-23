@@ -16,6 +16,16 @@
 // Must match INGEST_API_KEY in the backend .env (required outside development)
 #define API_KEY "CHANGE_ME_LONG_RANDOM_STRING"
 
+// Needed only when API_BASE_URL starts with https:// (a hosted backend such as Render).
+// Paste the PEM of the root certificate that signs your API host. To get it: open the API URL in
+// Chrome, click the padlock > Connection is secure > Certificate details, select the top
+// certificate in the chain, Export (Base-64 PEM). Without it the device refuses HTTPS rather
+// than sending the API key to an unverified server.
+// #define API_ROOT_CA \
+//     "-----BEGIN CERTIFICATE-----\n" \
+//     "MIIF...one quoted string per PEM line...\n" \
+//     "-----END CERTIFICATE-----\n"
+
 // Device Identification
 #define DEVICE_PLANT_ID "PLANT-001"
 #define DEVICE_SESSION_ID "SESSION-001"

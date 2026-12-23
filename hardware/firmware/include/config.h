@@ -44,6 +44,10 @@
 #define DEVICE_OPERATOR_ID "OPERATOR-UNKNOWN"
 #endif
 
+#ifndef HEARTBEAT_INTERVAL_MS
+#define HEARTBEAT_INTERVAL_MS 60000  // backend marks the device offline after 3 missed beats
+#endif
+
 #ifndef WIFI_CONNECT_TIMEOUT_MS
 #define WIFI_CONNECT_TIMEOUT_MS 15000
 #endif

@@ -34,6 +34,8 @@ struct VikasaFirmware {
     uint32_t last_measurement_ms;
     uint32_t measurement_interval_ms;
     int consecutive_failures;
+    uint32_t last_heartbeat_ms;
+    char calibration_error[96];
     
     // Callbacks
     void (*on_measurement_complete)(const SensorReading* reading, ApiResponseCode result);
@@ -48,6 +50,8 @@ void vikasa_loop(VikasaFirmware* fw);
 
 // Trigger a single measurement cycle
 bool vikasa_measure_once(VikasaFirmware* fw);
+// Store the white-card reference (card must be under the sensor) in NVS; error in fw->calibration_error.
+bool vikasa_calibrate(VikasaFirmware* fw);
 
 // Get firmware status as JSON string
 void vikasa_get_status_json(const VikasaFirmware* fw, char* buffer, size_t buffer_size);

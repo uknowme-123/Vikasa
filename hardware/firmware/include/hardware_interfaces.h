@@ -133,6 +133,10 @@ struct OpticalSensorDriver {
     float nir_transimpedance_gain;   // V/A for NIR channel AFE
     float red_dark_offset;           // Dark current offset (ADC counts)
     float nir_dark_offset;           // Dark current offset (ADC counts)
+
+    // White-card reference from optical_capture_reference (0 = not calibrated yet)
+    uint16_t red_reference_raw;
+    uint16_t nir_reference_raw;
     
     bool initialized;
     
@@ -152,6 +156,10 @@ struct OpticalSensorDriver {
                         OpticalReading* red_ref,
                         OpticalReading* nir_ref);
 };
+
+// With the white card under the sensor: averages LED-on readings and stores them as the reference.
+// Fails, keeping any earlier reference, if the card returns too little light to be usable.
+bool optical_capture_reference(OpticalSensorDriver* drv, char* error, size_t error_size);
 
 // Initialize optical sensor driver with default pin mapping
 void optical_sensor_init_default(OpticalSensorDriver* drv, Ads1115Driver* ads);

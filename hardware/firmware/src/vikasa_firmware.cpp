@@ -30,6 +30,18 @@ static uint32_t next_boot_id() {
 #endif
 }
 
+static void load_optical_reference(OpticalSensorDriver* optical) {
+#ifndef UNIT_TEST
+    Preferences prefs;
+    if (!prefs.begin("vikasa", true)) return;
+    optical->red_reference_raw = prefs.getUShort("red_ref", 0);
+    optical->nir_reference_raw = prefs.getUShort("nir_ref", 0);
+    prefs.end();
+#else
+    (void)optical;
+#endif
+}
+
 // Default measurement interval (5 minutes)
 #define DEFAULT_MEASUREMENT_INTERVAL_MS (5 * 60 * 1000)
 #define MAX_CONSECUTIVE_FAILURES 5
@@ -90,6 +102,7 @@ bool vikasa_init(VikasaFirmware* fw) {
 #endif
         // Don't fail completely - allow development mode operation
     }
+    load_optical_reference(&fw->hw_mgr.optical);
     
     // Attempt initial Wi-Fi connection
     wifi_connect(&fw->wifi_mgr);
@@ -127,6 +140,22 @@ void vikasa_loop(VikasaFirmware* fw) {
         timestamp_sync_ntp(&fw->timestamp_mgr);
     }
     
+    // Heartbeat: tells the API the device is alive and collects queued commands
+    if (wifi_is_connected(&fw->wifi_mgr) &&
+        (fw->last_heartbeat_ms == 0 || now_ms - fw->last_heartbeat_ms >= HEARTBEAT_INTERVAL_MS)) {
+        fw->last_heartbeat_ms = now_ms == 0 ? 1 : now_ms;
+        for (int round = 0; round < 2; round++) {
+            char status_json[1024];
+            char command[16];
+            vikasa_get_status_json(fw, status_json, sizeof(status_json));
+            if (api_client_send_heartbeat(&fw->api_client, status_json, command, sizeof(command)) != API_SUCCESS ||
+                strcmp(command, "calibrate") != 0) {
+                break;
+            }
+            vikasa_calibrate(fw);  // then beat once more so the dashboard sees the result now
+        }
+    }
+
     // Periodic measurement
     if (fw->measurement_interval_ms > 0 && 
         !fw->measurement_in_progress &&
@@ -324,6 +353,27 @@ bool vikasa_measure_once(VikasaFirmware* fw) {
     return (api_result == API_SUCCESS);
 }
 
+bool vikasa_calibrate(VikasaFirmware* fw) {
+    if (!fw) return false;
+    OpticalSensorDriver* optical = &fw->hw_mgr.optical;
+    const bool ok = optical_capture_reference(optical, fw->calibration_error, sizeof(fw->calibration_error));
+#ifndef UNIT_TEST
+    if (ok) {
+        Preferences prefs;
+        if (prefs.begin("vikasa", false)) {
+            prefs.putUShort("red_ref", optical->red_reference_raw);
+            prefs.putUShort("nir_ref", optical->nir_reference_raw);
+            prefs.end();
+        }
+    }
+#endif
+#if DEVELOPMENT_MODE || defined(VIKASA_SERIAL_DIAGNOSTICS)
+    if (ok) Serial.printf("[FW] Calibrated: red_ref=%u nir_ref=%u\n", optical->red_reference_raw, optical->nir_reference_raw);
+    else Serial.printf("[FW] Calibration failed: %s\n", fw->calibration_error);
+#endif
+    return ok;
+}
+
 // Get firmware status as JSON
 void vikasa_get_status_json(const VikasaFirmware* fw, char* buffer, size_t buffer_size) {
     if (!fw || !buffer || buffer_size == 0) return;
@@ -351,7 +401,11 @@ void vikasa_get_status_json(const VikasaFirmware* fw, char* buffer, size_t buffe
         "\"consecutive_failures\":%d,"
         "\"api_configured\":%s,"
         "\"hardware_initialized\":%s,"
-        "\"development_mode\":%s"
+        "\"development_mode\":%s,"
+        "\"optical_calibrated\":%s,"
+        "\"red_reference\":%u,"
+        "\"nir_reference\":%u,"
+        "\"calibration_error\":\"%s\""
         "}",
         FIRMWARE_VERSION,
         fw->plant_id,
@@ -367,7 +421,11 @@ void vikasa_get_status_json(const VikasaFirmware* fw, char* buffer, size_t buffe
         fw->consecutive_failures,
         api_client_is_configured(&fw->api_client) ? "true" : "false",
         fw->hw_mgr.initialized ? "true" : "false",
-        DEVELOPMENT_MODE ? "true" : "false"
+        DEVELOPMENT_MODE ? "true" : "false",
+        fw->hw_mgr.optical.red_reference_raw && fw->hw_mgr.optical.nir_reference_raw ? "true" : "false",
+        fw->hw_mgr.optical.red_reference_raw,
+        fw->hw_mgr.optical.nir_reference_raw,
+        fw->calibration_error  // fixed messages without quotes, so safe inside the JSON string
     );
 }
 
