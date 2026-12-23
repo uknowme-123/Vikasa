@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { type SensorReadingWithMeta } from '../types/sensor'
+import { getRawNDVIEstimate, hasCalibratedReflectance, ndviStatus, type SensorReadingWithMeta } from '../types/sensor'
 import { Badge } from '../components/ui/Badge'
 
 export const latest = (items: SensorReadingWithMeta[]) => [...items].sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp))[0]
@@ -21,4 +21,44 @@ export function soilMetric(reading?: SensorReadingWithMeta) {
   return reading?.soil_moisture_pct != null
     ? { label: 'Soil moisture', value: reading.soil_moisture_pct, unit: '%' }
     : { label: 'Soil moisture raw', value: reading?.soil_moisture_raw, unit: 'ADC' }
+}
+
+export function plantNdvi(reading?: SensorReadingWithMeta | null) {
+  const calibrated = reading ? hasCalibratedReflectance(reading) : false
+  const value = calibrated ? reading?.ndvi : getRawNDVIEstimate(reading)
+  return { value, calibrated, status: ndviStatus(value, calibrated) }
+}
+
+export const fmt = (value: number | null | undefined, decimals: number) => value == null || !Number.isFinite(value) ? '—' : value.toFixed(decimals)
+
+export type Series = { key: string; label: string; unit: string; decimals: number; color: string; note?: string; points: { t: number; v: number }[] }
+
+export function buildSeries(readings: SensorReadingWithMeta[], current?: SensorReadingWithMeta): Series[] {
+  const sorted = [...readings].sort((a, b) => +new Date(a.timestamp) - +new Date(b.timestamp))
+  const pick = (get: (r: SensorReadingWithMeta) => number | null | undefined) =>
+    sorted.flatMap((r) => { const v = get(r); return v == null || !Number.isFinite(v) ? [] : [{ t: +new Date(r.timestamp), v }] })
+  const soil = soilMetric(current)
+  const soilPct = current?.soil_moisture_pct != null
+  return [
+    { key: 'ndvi', label: 'NDVI', unit: '', decimals: 3, color: '#42d47a', points: pick((r) => plantNdvi(r).value) },
+    { key: 'temp', label: 'Temperature', unit: '°C', decimals: 1, color: '#fbbf24', note: 'Typical 18–30 °C', points: pick((r) => r.temperature_c) },
+    { key: 'hum', label: 'Humidity', unit: '%', decimals: 0, color: '#60a5fa', note: 'Typical 50–75 %', points: pick((r) => r.humidity_pct) },
+    { key: 'soil', label: 'Soil moisture', unit: soil.unit, decimals: 0, color: '#2dd4bf', note: soilPct ? 'Volumetric estimate' : 'Raw sensor reading', points: pick((r) => soilPct ? r.soil_moisture_pct : r.soil_moisture_raw) },
+    { key: 'light', label: 'Light', unit: 'ADC', decimals: 0, color: '#c4b5fd', note: 'Raw sensor reading', points: pick((r) => r.ambient_light_raw) },
+  ]
+}
+
+export function scale(points: Series['points']) {
+  const vs = points.map((p) => p.v)
+  let lo = Math.min(...vs), hi = Math.max(...vs)
+  const pad = (hi - lo) * 0.15 || Math.abs(hi) * 0.05 || 1
+  lo -= pad; hi += pad
+  const t0 = points[0].t, t1 = points[points.length - 1].t
+  return { lo, hi, x: (t: number) => (t1 === t0 ? 0.5 : (t - t0) / (t1 - t0)), y: (v: number) => 1 - (v - lo) / (hi - lo) }
+}
+
+export function linePath(points: Series['points'], w: number, h: number) {
+  if (points.length < 2) return ''
+  const s = scale(points)
+  return points.map((p, i) => `${i ? 'L' : 'M'}${(s.x(p.t) * w).toFixed(1)} ${(s.y(p.v) * h).toFixed(1)}`).join(' ')
 }
