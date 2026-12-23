@@ -29,6 +29,10 @@ export function plantNdvi(reading?: SensorReadingWithMeta | null) {
   return { value, calibrated, status: ndviStatus(value, calibrated) }
 }
 
+export function ago(timestamp: string, now = Date.now()) {
+  const minutes = Math.max(0, Math.floor((now - new Date(timestamp).getTime()) / 60_000))
+  return minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} d ago`
+}
 export const fmt = (value: number | null | undefined, decimals: number) => value == null || !Number.isFinite(value) ? '—' : value.toFixed(decimals)
 
 export type Series = { key: string; label: string; unit: string; decimals: number; color: string; note?: string; points: { t: number; v: number }[] }

@@ -61,7 +61,7 @@ export function Sidebar({ isOpen, onClose }: { isOpen: boolean; onClose: () => v
             <span className={`text-xs font-medium ${isApi ? 'text-vikasa-300' : 'text-amber-300'}`}>{isApi ? 'API DATA' : 'DEMO DATA'}</span>
           </div>
           <p className="text-xs leading-relaxed text-surface-600">
-            {isApi ? 'Readings from the Flask API. Device connectivity is not verified.' : 'Simulated readings. No sensor node connected.'}
+            {isApi ? 'Readings from the Flask API. Device status comes from its check-in (see System).' : 'Simulated readings. No sensor node connected.'}
           </p>
         </div>
       </div>

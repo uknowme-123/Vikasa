@@ -5,7 +5,7 @@ import { getDataProvider } from '../services/api'
 import { type SensorReadingWithMeta } from '../types/sensor'
 import { Badge } from '../components/ui/Badge'
 import { DemoNotice, Empty, ErrorState, Loading, MetricTile, Panel, PlantPicker, TrendChart } from './shared'
-import { buildSeries, fmt, latest, plantNdvi, soilMetric, usePlantSelection } from './pageUtils'
+import { ago, buildSeries, fmt, latest, plantNdvi, soilMetric, usePlantSelection } from './pageUtils'
 
 const STALE_AFTER_MIN = 10
 // Shows how old the newest reading is, so a silent device is not mistaken for live data.
@@ -17,7 +17,7 @@ function FreshnessBadge({ timestamp }: { timestamp?: string }) {
   }, [])
   if (!timestamp) return <Badge variant="neutral">No readings yet</Badge>
   const minutes = Math.max(0, Math.floor((now - new Date(timestamp).getTime()) / 60_000))
-  const age = minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : minutes < 1440 ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / 1440)} d ago`
+  const age = ago(timestamp, now)
   return minutes >= STALE_AFTER_MIN
     ? <Badge variant="warning">No new reading · last {age}</Badge>
     : <Badge variant="success">Last reading {age}</Badge>

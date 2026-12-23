@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AlertTriangle, CheckCircle2, Database, FileText, Search, Upload } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Database, Download, FileText, Search, Upload } from 'lucide-react'
 import { getDataProvider } from '../services/api'
 import { type CSVValidationResult } from '../types/sensor'
 import { AlertBanner } from '../components/ui/AlertBanner'
@@ -34,7 +34,10 @@ export function DatasetInspector() {
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-surface-950 sm:text-4xl">Dataset Inspector</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-surface-500">Validate imported sensor CSV structure and review provenance before any dataset is considered for analysis.</p>
       </div>
-      <Badge variant={providerMode === 'demo' ? 'warning' : 'info'}>{providerMode === 'demo' ? 'DEMO PROVIDER' : 'API PROVIDER'}</Badge>
+      <div className="flex flex-wrap items-center gap-3">
+        {getDataProvider().csvExportUrl && <a href={getDataProvider().csvExportUrl} download className="inline-flex items-center gap-2 rounded-lg border border-surface-300 bg-surface-100 px-3 py-2 text-sm font-medium text-surface-950 hover:border-vikasa-500"><Download className="h-4 w-4" aria-hidden="true" />Download all readings (CSV)</a>}
+        <Badge variant={providerMode === 'demo' ? 'warning' : 'info'}>{providerMode === 'demo' ? 'DEMO PROVIDER' : 'API PROVIDER'}</Badge>
+      </div>
     </div>
 
     {providerMode === 'demo' && <DemoNotice />}

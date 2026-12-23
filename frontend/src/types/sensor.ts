@@ -46,6 +46,20 @@ export interface SystemStatus {
   storageBackend: string
   storageHealthy: boolean
   lastSync: string | null
+  devices: DeviceStatus[]
+}
+// One ESP32, as last reported by its heartbeat (fields are absent when older firmware omits them).
+export interface DeviceStatus {
+  plant_id: string
+  online: boolean
+  last_seen: string
+  pending_command: string | null
+  firmware_version?: string
+  wifi_rssi?: number
+  optical_calibrated?: boolean
+  red_reference?: number
+  nir_reference?: number
+  calibration_error?: string
 }
 export interface AlertItem {
   id: string

@@ -64,7 +64,7 @@ export function ProviderSwitcher() {
         esp32: 'unknown',
         storageBackend: health.data.storage_backend,
         storageHealthy: health.data.storage_healthy,
-        lastSync: null,
+        lastSync: null, devices: [],
       })
       void queryClient.resetQueries()
     } catch (err) {
@@ -96,10 +96,10 @@ export function ProviderSwitcher() {
         esp32: 'unknown',
         storageBackend: health.data.storage_backend,
         storageHealthy: health.data.storage_healthy,
-        lastSync: null,
+        lastSync: null, devices: [],
       })
     } catch (err) {
-      setApiHealth({ api: 'disconnected', esp32: 'unknown', storageBackend: 'unknown', storageHealthy: false, lastSync: null })
+      setApiHealth({ api: 'disconnected', esp32: 'unknown', storageBackend: 'unknown', storageHealthy: false, lastSync: null, devices: [] })
     } finally {
       setCheckingHealth(false)
     }

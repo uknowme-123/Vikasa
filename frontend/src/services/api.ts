@@ -8,6 +8,9 @@ export interface DataProvider {
   getSystemStatus(): Promise<SystemStatus>
   getAlerts(): Promise<AlertItem[]>
   validateCSV(file: File): Promise<CSVValidationResult>
+  // API mode only: download link for every stored reading, and the device calibration command.
+  csvExportUrl?: string
+  requestCalibration?(plantId: string, apiKey: string): Promise<void>
 }
 
 // Splits one CSV line, honouring "quoted, fields" and "" escapes.
@@ -137,6 +140,7 @@ export function createFlaskProvider(baseUrl: string): DataProvider {
       storage_backend: string
       storage_healthy: boolean
       last_sync: string | null
+      devices?: SystemStatus['devices']
     }>('/api/system/status')
     return {
       api: status.api,
@@ -144,14 +148,28 @@ export function createFlaskProvider(baseUrl: string): DataProvider {
       storageBackend: status.storage_backend,
       storageHealthy: status.storage_healthy,
       lastSync: status.last_sync,
+      devices: status.devices ?? [],
     }
   }
   async function getAlerts(): Promise<AlertItem[]> {
     const body = await get<{ alerts: AlertItem[] }>('/api/alerts')
     return body.alerts
   }
+  async function requestCalibration(plantId: string, apiKey: string): Promise<void> {
+    const response = await fetch(`${api}/api/devices/${encodeURIComponent(plantId)}/commands`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': apiKey },
+      body: JSON.stringify({ command: 'calibrate' }),
+    }).catch(() => { throw new Error(`Cannot reach the API at ${api}.`) })
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: { message?: string } } | null
+      throw new Error(response.status === 401 ? 'The API key was not accepted.' : `API error ${response.status}${body?.error?.message ? `: ${body.error.message}` : ''}`)
+    }
+  }
   return {
     mode: 'api',
+    csvExportUrl: `${api}/api/readings/export.csv`,
+    requestCalibration,
     getReadings,
     getPlantSummaries,
     getSystemStatus,
