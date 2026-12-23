@@ -1,0 +1,31 @@
+# Render blueprint for the Flask API (dashboard deploys separately on Vercel from frontend/).
+# Values marked sync: false are asked for when you create the blueprint; see docs/deployment.md.
+services:
+  - type: web
+    name: vikasa-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # One worker: device heartbeats and the Telegram notifier live in process memory.
+    # Threads still serve requests concurrently.
+    startCommand: gunicorn -w 1 --threads 8 -b 0.0.0.0:$PORT "backend.app:create_app()"
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: FLASK_ENV
+        value: production
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: INGEST_API_KEY
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

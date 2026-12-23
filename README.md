@@ -184,7 +184,7 @@ pio test -e native-test  # Unit tests (requires native platform)
 | **Calibration pending** | Physical ADS1115 + transimpedance amplifier, LED driver, reference standard (Spectralon), and reflectance linearity not yet validated. |
 | **ML pipeline not connected** | No TinyML inference or model scoring; `ml/` directory contains scaffolding only. |
 | **Database migrations** | No migration management for Supabase schema changes. |
-| **Production Supabase/Firebase** | Requires valid credentials and schema deployment (not included in repo). |
+| **Production Supabase/Firebase** | Requires valid credentials; step-by-step Supabase + Render + Vercel setup is in [docs/deployment.md](docs/deployment.md). |
 
 ## Sensor Implementation Status
 
