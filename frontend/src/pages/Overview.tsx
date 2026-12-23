@@ -131,7 +131,7 @@ export function Overview() {
           healthLabel={item.health_label}
           temperature={item.temperature_c}
           humidity={item.humidity_pct}
-          soilMoisture={item.soil_moisture_raw}
+          soilMoisture={soil}
           ambientLight={item.ambient_light_raw}
           readingCount={plants.find((plant) => plant.plant_id === item.plant_id)?.readingCount}
           lastUpdated={item.timestamp}

@@ -6,7 +6,7 @@ import { getRawNDVIEstimate, hasCalibratedReflectance } from '../types/sensor'
 import { Badge } from '../components/ui/Badge'
 import { Card, CardBody, CardHeader } from '../components/ui/Card'
 import { DemoNotice, Empty, ErrorState, Loading, ReadingTable } from './shared'
-import { latest, statusBadge } from './pageUtils'
+import { latest, soilMetric, statusBadge } from './pageUtils'
 
 export function PlantMonitoring() {
   const { data: plants = [], isLoading, error } = usePlants()
@@ -75,7 +75,7 @@ export function PlantMonitoring() {
             <div className="border-t border-surface-300 pt-5">
               <div className="grid gap-6 lg:grid-cols-2">
                 <div><p className="sensor-label">Latest optical summary</p><div className="mt-3 grid gap-3 sm:grid-cols-3"><PlantValue label="RED raw" value={selectedReading.red_raw == null ? 'Not available' : `${selectedReading.red_raw.toFixed(0)} ADC`} accent="red" /><PlantValue label="NIR raw" value={selectedReading.nir_raw == null ? 'Not available' : `${selectedReading.nir_raw.toFixed(0)} ADC`} accent="nir" /><PlantValue label={selectedCalibrated ? 'NDVI' : 'Raw NDVI Estimate'} value={selectedNdvi == null ? 'Not available' : selectedNdvi.toFixed(3)} accent="green" /></div><p className="mt-3 text-xs text-surface-500">{selectedCalibrated ? 'Calibrated reflectance available.' : 'Raw estimate only; calibrated NDVI requires reflectance.'}</p></div>
-                <div><p className="sensor-label">Latest environment summary</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><PlantValue label="Temperature" value={selectedReading.temperature_c == null ? 'Not available' : `${selectedReading.temperature_c.toFixed(1)} °C`} /><PlantValue label="Humidity" value={selectedReading.humidity_pct == null ? 'Not available' : `${selectedReading.humidity_pct.toFixed(0)} %`} /><PlantValue label="Soil moisture raw" value={selectedReading.soil_moisture_raw == null ? 'Not available' : `${selectedReading.soil_moisture_raw.toFixed(0)} ADC`} /><PlantValue label="Ambient light raw" value={selectedReading.ambient_light_raw == null ? 'Not available' : `${selectedReading.ambient_light_raw.toFixed(0)} ADC`} /></div></div>
+                <div><p className="sensor-label">Latest environment summary</p><div className="mt-3 grid gap-3 sm:grid-cols-2"><PlantValue label="Temperature" value={selectedReading.temperature_c == null ? 'Not available' : `${selectedReading.temperature_c.toFixed(1)} °C`} /><PlantValue label="Humidity" value={selectedReading.humidity_pct == null ? 'Not available' : `${selectedReading.humidity_pct.toFixed(0)} %`} />{(() => { const soil = soilMetric(selectedReading); return <PlantValue label={soil.label} value={soil.value == null ? 'Not available' : `${soil.value.toFixed(0)} ${soil.unit}`} /> })()}<PlantValue label="Ambient light raw" value={selectedReading.ambient_light_raw == null ? 'Not available' : `${selectedReading.ambient_light_raw.toFixed(0)} ADC`} /></div></div>
               </div>
             </div>
           </div> : <Empty text="No readings available for this plant." />}
