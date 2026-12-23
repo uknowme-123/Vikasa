@@ -9,6 +9,27 @@
 #include <HardwareSerial.h>
 #endif
 
+#ifndef UNIT_TEST
+#include <Preferences.h>
+#endif
+
+// Persistent boot counter for reading IDs: millis() restarts at 0 on every boot,
+// so without this an ID from before a reboot can repeat and be rejected as a duplicate.
+// Returns 0 (previous behaviour) if NVS is unavailable.
+static uint32_t next_boot_id() {
+#ifndef UNIT_TEST
+    Preferences prefs;
+    if (!prefs.begin("vikasa", false)) return 0;
+    uint32_t boot_id = prefs.getUInt("boot_id", 0) + 1;
+    if (boot_id == 0) boot_id = 1;  // skip 0 on wrap-around; 0 means "unknown"
+    prefs.putUInt("boot_id", boot_id);
+    prefs.end();
+    return boot_id;
+#else
+    return 0;
+#endif
+}
+
 // Default measurement interval (5 minutes)
 #define DEFAULT_MEASUREMENT_INTERVAL_MS (5 * 60 * 1000)
 #define MAX_CONSECUTIVE_FAILURES 5
@@ -50,6 +71,7 @@ bool vikasa_init(VikasaFirmware* fw) {
     
     // Initialize subsystems
     reading_id_init(&fw->reading_id_gen, fw->plant_id);
+    reading_id_set_boot_id(&fw->reading_id_gen, next_boot_id());
     timestamp_init(&fw->timestamp_mgr);
     wifi_init(&fw->wifi_mgr);
     api_client_init(&fw->api_client);
@@ -356,7 +378,9 @@ void vikasa_set_interval(VikasaFirmware* fw, uint32_t interval_ms) {
 void vikasa_set_plant_id(VikasaFirmware* fw, const char* plant_id) {
     if (fw && plant_id && strlen(plant_id) <= MAX_PLANT_ID_LEN) {
         strncpy(fw->plant_id, plant_id, MAX_PLANT_ID_LEN);
+        uint32_t boot_id = fw->reading_id_gen.boot_id;  // same boot, keep its counter
         reading_id_init(&fw->reading_id_gen, fw->plant_id);
+        reading_id_set_boot_id(&fw->reading_id_gen, boot_id);
     }
 }
 

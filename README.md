@@ -20,7 +20,7 @@ ESP32-C3 → Wi-Fi → Flask REST API → Supabase/Firebase PostgreSQL → React
 ## Key Features
 
 - **Optical measurement pipeline**: Dark correction → reference calibration → reflectance → NDVI (from calibrated reflectance only)
-- **Deterministic reading IDs**: `VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}` enables backend duplicate detection
+- **Deterministic reading IDs**: `VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}` enables backend duplicate detection
 - **NTP time synchronization**: Explicit `UNSYNCED` state when time is not plausible; never fabricates timestamps
 - **HTTP/JSON client**: POSTs to `/api/sensor-data` with bounded retry logic (max 3 retries, no uncontrolled loops)
 - **Development mode**: `DEVELOPMENT_MODE=1` enables stub drivers, verbose logging, and `test_only: true` payloads
@@ -91,7 +91,7 @@ The schema in `backend/app/schemas/sensor.py` is the source of truth (24 columns
 
 ```json
 {
-  "reading_id": "VIKASA-PLANT-001-1700000000000-001",
+  "reading_id": "VIKASA-PLANT-001-B42-305000-001",
   "plant_id": "PLANT-001",
   "session_id": "SESSION-2026-001",
   "timestamp": "2026-10-04T12:00:00Z",
