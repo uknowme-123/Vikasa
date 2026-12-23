@@ -1,6 +1,6 @@
 """Health check routes for Vikāsa API."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from flask import Blueprint, request
 from backend.app.services.storage import StorageService
 from backend.app.schemas.responses import ResponseEnvelope
@@ -39,7 +39,7 @@ def register_health_routes(storage: StorageService) -> Blueprint:
         health = HealthResponse(
             status="healthy" if storage_stats.is_healthy else "degraded",
             version="1.0.0",
-            timestamp=datetime.utcnow(),
+            timestamp=datetime.now(timezone.utc),
             storage_backend=storage_stats.backend_type,
             storage_healthy=storage_stats.is_healthy,
             storage={

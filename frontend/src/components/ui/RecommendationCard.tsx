@@ -1,6 +1,7 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 import { CheckCircle, AlertTriangle, Info, Leaf, Droplets, Thermometer, Sun, Radio, Zap } from 'lucide-react'
 import { Badge } from './Badge'
+import { NDVI_THRESHOLDS } from '../../types/sensor'
 
 interface RecommendationCardProps extends HTMLAttributes<HTMLDivElement> {
   ndvi?: number | null
@@ -35,7 +36,7 @@ function generateRecommendations(
   const recs: Recommendation[] = []
 
   if (calibrated && ndvi != null) {
-    if (ndvi >= 0.5) {
+    if (ndvi >= NDVI_THRESHOLDS.healthy) {
       recs.push({
         id: 'ndvi-healthy',
         type: 'positive',
@@ -43,7 +44,7 @@ function generateRecommendations(
         detail: `NDVI of ${ndvi.toFixed(3)} indicates healthy vegetation with strong photosynthetic activity.`,
         icon: <Leaf className="h-4 w-4 text-vikasa-400" />,
       })
-    } else if (ndvi >= 0.2) {
+    } else if (ndvi >= NDVI_THRESHOLDS.moderate) {
       recs.push({
         id: 'ndvi-moderate',
         type: 'warning',

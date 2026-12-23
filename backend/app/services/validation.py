@@ -8,6 +8,11 @@ from backend.app.utils.errors import ValidationError
 from backend.app.config import config
 
 
+def _as_utc(value: datetime) -> datetime:
+    """Treat timestamps without an offset as UTC so comparisons never mix naive and aware."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value
+
+
 def validate_sensor_reading(data: Dict[str, Any]) -> SensorReadingCreate:
     """Validate and parse sensor reading request data.
     
@@ -32,23 +37,26 @@ def validate_sensor_reading(data: Dict[str, Any]) -> SensorReadingCreate:
             details={"missing_fields": missing},
         )
 
-    # Validate reading_id format
-    reading_id = data.get("reading_id")
-    if reading_id:
-        import re
-        if not re.match(config.reading_id_pattern, reading_id):
-            raise ValidationError(
-                f"reading_id must match pattern: {config.reading_id_pattern}",
-                details={"reading_id": reading_id, "pattern": config.reading_id_pattern},
-            )
+    # Firmware sends "UNSYNCED" when NTP failed; keep the reading, stamp it with
+    # server receive time, and record that in notes so it stays distinguishable.
+    if data.get("timestamp") == "UNSYNCED":
+        data = dict(data)
+        data["timestamp"] = datetime.now(timezone.utc).isoformat()
+        flag = "timestamp=server receive time (device clock unsynced)"
+        # notes is capped at 512 chars; trim the device's text, never the flag
+        data["notes"] = f"{str(data['notes'])[:512 - len(flag) - 2]}; {flag}" if data.get("notes") else flag
 
     # Validate timestamp format and reasonableness
     timestamp_str = data.get("timestamp")
     if timestamp_str:
+        if not isinstance(timestamp_str, str):
+            raise ValidationError("timestamp must be an ISO 8601 string", details={"timestamp": timestamp_str})
         try:
             timestamp = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
+            if timestamp.tzinfo is None:
+                timestamp = timestamp.replace(tzinfo=timezone.utc)  # no offset given: assume UTC
             # Check timestamp is not too far in future (allow 5 min clock skew)
-            now = datetime.now(timestamp.tzinfo or timezone.utc)
+            now = datetime.now(timezone.utc)
             if timestamp > now + timedelta(minutes=5):
                 raise ValidationError(
                     "Timestamp cannot be in the future",
@@ -68,71 +76,8 @@ def validate_sensor_reading(data: Dict[str, Any]) -> SensorReadingCreate:
                 details={"timestamp": timestamp_str},
             )
 
-    # Validate numeric fields are finite and in range
-    numeric_fields = {
-        "red_raw": (0, 65535),
-        "nir_raw": (0, 65535),
-        "red_dark": (0, 65535),
-        "nir_dark": (0, 65535),
-        "red_reference": (0, 65535),
-        "nir_reference": (0, 65535),
-        "red_reflectance": (0.0, 100.0),
-        "nir_reflectance": (0.0, 100.0),
-        "ndvi": (-1.0, 1.0),
-        "temperature_c": (-50.0, 100.0),
-        "humidity_pct": (0.0, 100.0),
-        "soil_moisture_raw": (0, 65535),
-        "soil_moisture_pct": (0.0, 100.0),
-        "ambient_light_raw": (0, 65535),
-    }
-
-    for field, (min_val, max_val) in numeric_fields.items():
-        value = data.get(field)
-        if value is not None:
-            try:
-                if isinstance(min_val, float):
-                    value = float(value)
-                else:
-                    value = int(value)
-
-                # Check for NaN and infinity
-                if value != value or value == float('inf') or value == float('-inf'):
-                    raise ValidationError(
-                        f"{field} must be a finite number",
-                        details={field: data.get(field)},
-                    )
-
-                if not (min_val <= value <= max_val):
-                    raise ValidationError(
-                        f"{field} must be between {min_val} and {max_val}",
-                        details={field: data.get(field)},
-                    )
-            except (ValueError, TypeError) as e:
-                if "must be" in str(e) and "between" in str(e):
-                    raise
-                raise ValidationError(
-                    f"{field} must be a valid number",
-                    details={field: data.get(field)},
-                )
-
-    # Validate calibration consistency
-    has_red_ref = data.get("red_reflectance") is not None
-    has_nir_ref = data.get("nir_reflectance") is not None
-    has_ndvi = data.get("ndvi") is not None
-
-    if has_red_ref != has_nir_ref:
-        raise ValidationError(
-            "Both red_reflectance and nir_reflectance must be provided together",
-            details={"red_reflectance": data.get("red_reflectance"), "nir_reflectance": data.get("nir_reflectance")},
-        )
-
-    if has_ndvi and not (has_red_ref and has_nir_ref):
-        raise ValidationError(
-            "NDVI requires calibrated reflectance values",
-            details={"ndvi": data.get("ndvi")},
-        )
-
-    # Use Pydantic for final validation
+    # Pydantic (SensorReadingCreate) enforces ID pattern, numeric ranges, finiteness and
+    # calibration consistency; only checks it cannot express live above.
     try:
         return SensorReadingCreate(**data)
     except Exception as e:
@@ -180,7 +125,7 @@ def validate_pagination_params(
 
     if start_time:
         try:
-            validated_start_time = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
+            validated_start_time = _as_utc(datetime.fromisoformat(start_time.replace("Z", "+00:00")))
         except ValueError:
             raise ValidationError(
                 "Invalid start_time format. Use ISO 8601.",
@@ -189,7 +134,7 @@ def validate_pagination_params(
 
     if end_time:
         try:
-            validated_end_time = datetime.fromisoformat(end_time.replace("Z", "+00:00"))
+            validated_end_time = _as_utc(datetime.fromisoformat(end_time.replace("Z", "+00:00")))
         except ValueError:
             raise ValidationError(
                 "Invalid end_time format. Use ISO 8601.",

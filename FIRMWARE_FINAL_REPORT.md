@@ -48,7 +48,7 @@
 
 ```json
 {
-  "reading_id": "VIKASA-PLANT-001-1700000000000-001",
+  "reading_id": "VIKASA-PLANT-001-B42-305000-001",
   "plant_id": "PLANT-001",
   "session_id": "SESSION-2026-001",
   "timestamp": "2026-10-07T10:30:00Z",
@@ -83,9 +83,9 @@
 
 ## 6. Reading ID Format
 
-**Format:** `VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}`
+**Format:** `VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}`
 
-**Example:** `VIKASA-PLANT-001-1700000000000-001`
+**Example:** `VIKASA-PLANT-001-B42-305000-001`
 
 **Properties:**
 - Deterministic: plant_id + millis() + sequence counter

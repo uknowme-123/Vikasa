@@ -9,7 +9,7 @@ interface PlantStatusCardProps extends HTMLAttributes<HTMLDivElement> {
   healthLabel?: string
   temperature?: number | null
   humidity?: number | null
-  soilMoisture?: number | null
+  soilMoisture?: { label: string; value?: number | null; unit: string }
   ambientLight?: number | null
   readingCount?: number
   lastUpdated?: string
@@ -164,11 +164,11 @@ export const PlantStatusCard = forwardRef<HTMLDivElement, PlantStatusCardProps>(
                 available={humidity != null}
               />
               <MetricItem
-                label="Soil Moisture Raw"
-                value={formatValue(soilMoisture, 'ADC', 0)}
+                label={soilMoisture?.label ?? 'Soil moisture'}
+                value={formatValue(soilMoisture?.value, soilMoisture?.unit ?? '', 0)}
                 icon={<Gauge className="h-4 w-4 text-vikasa-400" />}
                 accent="vikasa"
-                available={soilMoisture != null}
+                available={soilMoisture?.value != null}
               />
               <MetricItem
                 label="Ambient Light"

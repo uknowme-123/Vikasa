@@ -1,19 +1,34 @@
 """Sensor data routes for Vikāsa API."""
 
+import hmac
 from datetime import datetime
 from typing import Optional
 from flask import Blueprint, request
+from backend.app.config import config
 from backend.app.services.storage import StorageService, PaginationParams
 from backend.app.services.validation import validate_sensor_reading, validate_pagination_params
 from backend.app.schemas.responses import ResponseEnvelope, PaginatedResponse
 from backend.app.schemas.sensor import SensorReadingResponse, SensorReadingListResponse
-from backend.app.utils.errors import VikasaError, ValidationError, StorageError, NotFoundError
+from backend.app.utils.errors import VikasaError, ValidationError, StorageError, NotFoundError, UnauthorizedError
 from backend.app.utils.logging import get_logger, get_correlation_id, set_correlation_id
 
 
 logger = get_logger(__name__)
 
 sensor_bp = Blueprint("sensor_data", __name__, url_prefix="/api")
+
+
+def require_ingest_key() -> None:
+    """Reject writes without the shared ingest key. Without a key configured,
+    writes stay open only in development so a forgotten key never ships open."""
+    expected = config.ingest_api_key
+    if not expected:
+        if config.flask_env == "development":
+            return
+        raise UnauthorizedError("Writes are disabled: INGEST_API_KEY is not configured")
+    supplied = request.headers.get("X-API-Key", "")
+    if not hmac.compare_digest(supplied.encode(), expected.encode()):
+        raise UnauthorizedError("Missing or invalid X-API-Key header")
 
 
 def register_sensor_routes(storage: StorageService) -> Blueprint:
@@ -25,6 +40,7 @@ def register_sensor_routes(storage: StorageService) -> Blueprint:
     def create_sensor_reading():
         """Create a new sensor reading."""
         correlation_id = set_correlation_id(request.headers.get("X-Correlation-ID"))
+        require_ingest_key()
 
         try:
             data = request.get_json()
@@ -70,11 +86,10 @@ def register_sensor_routes(storage: StorageService) -> Blueprint:
             reading = asyncio.run(storage.get_latest_reading(plant_id))
 
             if reading is None:
-                response = ResponseEnvelope.success_response(
-                    None,
-                    request_id=correlation_id,
+                raise NotFoundError(
+                    "No readings found" + (f" for plant {plant_id}" if plant_id else ""),
+                    details={"plant_id": plant_id} if plant_id else {},
                 )
-                return response.model_dump(mode="json"), 404
 
             response = ResponseEnvelope.success_response(reading, request_id=correlation_id)
             return response.model_dump(mode="json"), 200

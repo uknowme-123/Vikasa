@@ -110,6 +110,9 @@ ApiResponseCode api_client_send_reading(ApiClient* client, const SensorReading* 
         http.addHeader("Content-Type", "application/json");
         http.addHeader("Accept", "application/json");
         http.addHeader("User-Agent", "Vikasa-ESP32/" FIRMWARE_VERSION);
+#ifdef API_KEY
+        http.addHeader("X-API-Key", API_KEY);  // must match backend INGEST_API_KEY
+#endif
         
         // Send POST request
 #if DEVELOPMENT_MODE || defined(VIKASA_SERIAL_DIAGNOSTICS)

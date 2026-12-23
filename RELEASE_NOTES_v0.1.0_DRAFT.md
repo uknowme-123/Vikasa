@@ -29,7 +29,7 @@ The system combines red and near-infrared (NIR) optical sensing via ADS1115 ADC,
 ### 1. ESP32-C3 Firmware (`hardware/firmware/`)
 - **Sensor acquisition**: ADS1115 (4 single-ended channels) for red/NIR optical measurements; DHT22 for temperature/humidity; ADC for soil moisture and ambient light
 - **Optical measurement pipeline**: Dark correction → reference calibration → reflectance computation → NDVI (from calibrated reflectance only)
-- **Deterministic reading IDs**: `VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}` (enables backend duplicate detection)
+- **Deterministic reading IDs**: `VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}` (enables backend duplicate detection)
 - **NTP time synchronization**: Explicit `UNSYNCED` state when time is not plausible; never creates false timestamps
 - **HTTP/JSON client**: POSTs to `/api/sensor-data` with bounded retry logic (max 3 retries, no uncontrolled loops)
 - **Development mode**: `DEVELOPMENT_MODE=1` enables stub drivers, verbose logging, and `test_only: true` payloads

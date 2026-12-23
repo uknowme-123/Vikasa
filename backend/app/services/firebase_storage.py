@@ -269,7 +269,8 @@ class FirebaseStorage(StorageService):
             if plant_id:
                 query = ref.order_by_child("plant_id").equal_to(plant_id)
             else:
-                query = ref.order_by_child("timestamp")
+                # Fetch only the newest record; ISO-8601 UTC strings sort chronologically.
+                query = ref.order_by_child("timestamp").limit_to_last(1)
 
             snapshot = await self._run(
                 lambda: query.get(timeout=self._config.firebase_timeout_seconds)
@@ -293,6 +294,21 @@ class FirebaseStorage(StorageService):
         ref = self._require_reference()
 
         try:
+            unfiltered = not (params.plant_id or params.session_id or params.start_time or params.end_time)
+            if unfiltered:
+                # Dashboard default: download only the newest page*page_size records, count keys shallowly.
+                needed = params.page * params.page_size
+                query = ref.order_by_child("timestamp").limit_to_last(needed)
+                snapshot, total = await asyncio.gather(
+                    self._run(lambda: query.get(timeout=self._config.firebase_timeout_seconds)),
+                    self.count_readings(),
+                )
+                readings = [self._convert_to_response(rid, data) for rid, data in (snapshot or {}).items()]
+                readings.sort(key=lambda r: r.timestamp, reverse=True)
+                start = (params.page - 1) * params.page_size
+                return readings[start:start + params.page_size], total
+
+            # shortcut: filtered queries still download the plant's (or all) records, move time filters to start_at/end_at if this gets slow
             query = ref.order_by_child("plant_id").equal_to(params.plant_id) if params.plant_id else ref
             snapshot = await self._run(
                 lambda: query.get(timeout=self._config.firebase_timeout_seconds)

@@ -33,8 +33,8 @@ Hardware Interfaces ──▶ Firmware Core (Coordinator) ──▶ API Client (
 ## 4. Reading ID Format
 
 ```
-VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}
-Example: VIKASA-PLANT-001-1700000000000-001
+VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}
+Example: VIKASA-PLANT-001-B42-305000-001
 ```
 This lets the backend detect and reject duplicate uploads (HTTP 409).
 

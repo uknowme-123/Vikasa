@@ -1,6 +1,6 @@
 // Vikāsa ESP32 Firmware - Reading ID Generation Implementation
-// Format: VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}
-// Example: VIKASA-PLANT-001-1700000000000-001
+// Format: VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}
+// Example: VIKASA-PLANT-001-B42-305000-001
 
 #include "reading_id.h"
 #include <string.h>
@@ -12,6 +12,7 @@ void reading_id_init(ReadingIdGenerator* gen, const char* plant_id) {
     
     gen->sequence_counter = 0;
     gen->last_timestamp_ms = 0;
+    gen->boot_id = 0;
     gen->initialized = true;
     
     if (plant_id && strlen(plant_id) <= MAX_PLANT_ID_LEN) {
@@ -51,23 +52,37 @@ bool reading_id_generate(ReadingIdGenerator* gen, char* buffer, size_t buffer_si
         gen->last_timestamp_ms = current_ms;
     }
     
-    // Format: VIKASA-PLANT_ID-TIMESTAMP_MS-SEQUENCE
-    // Timestamp in milliseconds since boot (or NTP if available)
-    // Sequence is 3-digit zero-padded
-    int written = snprintf(buffer, buffer_size, 
-                          "%s-%s-%lu-%03lu",
-                          READING_ID_PREFIX,
-                          gen->plant_id,
-                          (unsigned long)current_ms,
-                          (unsigned long)gen->sequence_counter);
-    
+    // Build the fixed tail first, then fit as much of the plant ID as the
+    // 64-char backend limit allows, so long plant IDs never make generation fail.
+    char tail[40];
+    int tail_len = snprintf(tail, sizeof(tail), "-B%lu-%lu-%03lu",
+                            (unsigned long)gen->boot_id,
+                            (unsigned long)current_ms,
+                            (unsigned long)gen->sequence_counter);
+    if (tail_len < 0 || (size_t)tail_len >= sizeof(tail)) {
+        return false;
+    }
+    const size_t prefix_len = strlen(READING_ID_PREFIX) + 1;  // "VIKASA-"
+    if (prefix_len + (size_t)tail_len >= READING_ID_MAX_LEN) {
+        return false;
+    }
+    size_t plant_room = READING_ID_MAX_LEN - prefix_len - (size_t)tail_len;
+    size_t plant_len = strlen(gen->plant_id);
+    if (plant_len > plant_room) plant_len = plant_room;
+
+    int written = snprintf(buffer, buffer_size, "%s-%.*s%s",
+                           READING_ID_PREFIX, (int)plant_len, gen->plant_id, tail);
     if (written < 0 || (size_t)written >= buffer_size) {
         return false;
     }
-    
+
     // Validate the generated ID matches backend pattern ^[A-Z0-9-]{1,64}$
     // Our format uses only uppercase, digits, and hyphens
     return true;
+}
+
+void reading_id_set_boot_id(ReadingIdGenerator* gen, uint32_t boot_id) {
+    if (gen) gen->boot_id = boot_id;
 }
 
 uint32_t reading_id_get_sequence(const ReadingIdGenerator* gen) {

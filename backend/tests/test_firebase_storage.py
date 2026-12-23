@@ -506,3 +506,30 @@ def test_smoke_test_writes_and_verifies_record():
     # Verify test record was written and cleaned up
     smoke_records = [k for k in ref.values.keys() if k.startswith("SMOKE_TEST_")]
     assert len(smoke_records) == 0  # Test record should be deleted after verification
+
+
+def test_unfiltered_list_downloads_only_needed_records(sample_reading_create):
+    """The dashboard's default query must ask Firebase for page*page_size records, not the whole tree."""
+    limits = []
+
+    class RecordingReference(FakeReference):
+        def limit_to_last(self, value):
+            limits.append(value)
+            return self
+
+    ref = RecordingReference()
+    storage = FirebaseStorage(config_value=make_config(), db_reference=ref)
+    storage._initialized = True
+    for minute in range(3):
+        asyncio.run(storage.create_reading(sample_reading_create.model_copy(update={
+            "reading_id": f"TEST-LIMIT-{minute}",
+            "timestamp": sample_reading_create.timestamp.replace(minute=minute),
+        })))
+
+    page, total = asyncio.run(storage.list_readings(PaginationParams(page=2, page_size=1)))
+    latest = asyncio.run(storage.get_latest_reading())
+
+    assert limits == [2, 1]
+    assert total == 3
+    assert [r.reading_id for r in page] == ["TEST-LIMIT-1"]
+    assert latest.reading_id == "TEST-LIMIT-2"

@@ -13,7 +13,7 @@ flowchart LR
         H --> E[Environmental Sensors<br/>DHT22, Soil Moisture, Ambient Light]
         O --> F[Firmware Core<br/>Dark/Ref Correction → Reflectance → NDVI]
         E --> F
-        F --> ID[Reading ID Gen<br/>VIKASA-{PLANT}-{MS}-{SEQ}]
+        F --> ID[Reading ID Gen<br/>VIKASA-{PLANT}-B{BOOT}-{MS}-{SEQ}]
         F --> TS[Timestamp Manager<br/>NTP + UNSYNCED State]
         F --> W[Wi-Fi Manager<br/>Auto-reconnect]
         ID --> API[API Client<br/>HTTP/JSON POST]
@@ -138,7 +138,7 @@ sequenceDiagram
     ESP->>ESP: Read environmental sensors
     Note right of ESP: DHT22 (temp/hum), Soil, Ambient
     ESP->>ESP: Generate reading_id
-    Note right of ESP: VIKASA-{PLANT}-{MS}-{SEQ}
+    Note right of ESP: VIKASA-{PLANT}-B{BOOT}-{MS}-{SEQ}
     ESP->>ESP: Get timestamp (NTP or UNSYNCED)
     ESP->>ESP: Validate payload (ranges, NDVI rules)
     ESP->>API: POST /api/sensor-data (JSON)
@@ -168,7 +168,7 @@ sequenceDiagram
 | **Raw vs Calibrated Separation** | Separate fields: `red_raw`/`nir_raw` (ADC) vs `red_reflectance`/`nir_reflectance` (%) | Prevents conflation; enables audit trail |
 | **NDVI Source** | Only from calibrated reflectance; backend validates pairwise requirement | Raw ADC NDVI is an estimate only (`raw_ndvi_estimate`) |
 | **Timestamp Honesty** | Explicit `UNSYNCED` state; never fabricates timestamps | Data integrity for time-series analysis |
-| **Reading ID** | Device-generated deterministic format `VIKASA-{PLANT}-{MS}-{SEQ}` | Enables duplicate detection without central coordinator |
+| **Reading ID** | Device-generated deterministic format `VIKASA-{PLANT}-B{BOOT}-{MS}-{SEQ}` | Enables duplicate detection without central coordinator |
 | **Storage Abstraction** | `StorageService` interface with Memory/Supabase/Firebase implementations | Swappable via `STORAGE_BACKEND` env var |
 | **Polling** | Frontend 10s interval via TanStack Query `refetchInterval` | Near-real-time UX without WebSocket complexity |
 | **Secrets** | Never committed: `secrets.h` (firmware), `.env` (backend), `.env.local` (frontend) | Gitignored templates provided |

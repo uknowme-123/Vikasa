@@ -29,6 +29,7 @@ void test_reading_id_init() {
     TEST_ASSERT_EQUAL_STRING("PLANT-001", gen.plant_id);
     TEST_ASSERT_EQUAL(0, gen.sequence_counter);
     TEST_ASSERT_EQUAL(0, gen.last_timestamp_ms);
+    TEST_ASSERT_EQUAL(0, gen.boot_id);
 }
 
 void test_reading_id_generate_basic() {
@@ -140,6 +141,46 @@ void test_reading_id_reset() {
     TEST_ASSERT_EQUAL(0, gen.last_timestamp_ms);
 }
 
+void test_reading_id_exact_format_includes_boot_id() {
+    ReadingIdGenerator gen;
+    reading_id_init(&gen, "PLANT-001");
+    reading_id_set_boot_id(&gen, 7);
+
+    char buffer[READING_ID_MAX_LEN + 1];
+    TEST_ASSERT_TRUE(reading_id_generate(&gen, buffer, sizeof(buffer)));
+    TEST_ASSERT_EQUAL_STRING("VIKASA-PLANT-001-B7-1000000-001", buffer);
+}
+
+void test_reading_id_unique_across_reboots_at_same_millis() {
+    // Same millis() and sequence after a reboot must still give a different ID.
+    ReadingIdGenerator before_reboot;
+    ReadingIdGenerator after_reboot;
+    reading_id_init(&before_reboot, "PLANT-001");
+    reading_id_init(&after_reboot, "PLANT-001");
+    reading_id_set_boot_id(&before_reboot, 41);
+    reading_id_set_boot_id(&after_reboot, 42);
+
+    char id1[READING_ID_MAX_LEN + 1];
+    char id2[READING_ID_MAX_LEN + 1];
+    reading_id_generate(&before_reboot, id1, sizeof(id1));
+    reading_id_generate(&after_reboot, id2, sizeof(id2));
+
+    TEST_ASSERT_NOT_EQUAL_STRING(id1, id2);
+}
+
+void test_reading_id_long_plant_id_is_shortened_not_rejected() {
+    ReadingIdGenerator gen;
+    reading_id_init(&gen, "PLANT-ID-THAT-IS-FAR-TOO-LONG-TO-FIT-INSIDE-THE-SIXTY-FOUR-LIMIT");
+    reading_id_set_boot_id(&gen, 4294967295UL);
+    mock_millis_value = 4294967295UL;
+
+    char buffer[READING_ID_MAX_LEN + 1];
+    TEST_ASSERT_TRUE(reading_id_generate(&gen, buffer, sizeof(buffer)));
+    TEST_ASSERT_EQUAL(READING_ID_MAX_LEN, strlen(buffer));
+    TEST_ASSERT_TRUE(strncmp(buffer, "VIKASA-PLANT-ID-", 16) == 0);
+    TEST_ASSERT_TRUE(strstr(buffer, "-B4294967295-4294967295-001") != NULL);
+}
+
 void test_reading_id_get_sequence() {
     ReadingIdGenerator gen;
     reading_id_init(&gen, "PLANT-001");
@@ -168,6 +209,9 @@ int main() {
     RUN_TEST(test_reading_id_null_buffer);
     RUN_TEST(test_reading_id_reset);
     RUN_TEST(test_reading_id_get_sequence);
+    RUN_TEST(test_reading_id_exact_format_includes_boot_id);
+    RUN_TEST(test_reading_id_unique_across_reboots_at_same_millis);
+    RUN_TEST(test_reading_id_long_plant_id_is_shortened_not_rejected);
     
     UNITY_END();
 }

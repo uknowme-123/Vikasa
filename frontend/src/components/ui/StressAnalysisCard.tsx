@@ -1,6 +1,7 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 import { AlertTriangle, CheckCircle, Info, Minus, Droplets, Thermometer, Leaf, Sun, Radio } from 'lucide-react'
 import { Badge } from './Badge'
+import { NDVI_THRESHOLDS, ndviStatus } from '../../types/sensor'
 
 interface StressAnalysisCardProps extends HTMLAttributes<HTMLDivElement> {
   ndvi?: number | null
@@ -33,7 +34,7 @@ const indicators: {
   border: string
   threshold: IndicatorThreshold
 }[] = [
-  { key: 'ndvi', label: 'NDVI', unit: 'NDVI', icon: Leaf, color: 'text-vikasa-400', bg: 'bg-vikasa-950/20', border: 'border-vikasa-500/20', threshold: { healthy: 0.5, moderate: 0.2 } },
+  { key: 'ndvi', label: 'NDVI', unit: 'NDVI', icon: Leaf, color: 'text-vikasa-400', bg: 'bg-vikasa-950/20', border: 'border-vikasa-500/20', threshold: NDVI_THRESHOLDS },
   { key: 'soilMoisture', label: 'Soil Moisture', unit: '%', icon: Droplets, color: 'text-blue-400', bg: 'bg-blue-950/20', border: 'border-blue-500/20', threshold: { healthy: 40, moderate: 20 } },
   { key: 'temperature', label: 'Temperature', unit: '°C', icon: Thermometer, color: 'text-amber-400', bg: 'bg-amber-950/20', border: 'border-amber-500/20', threshold: { healthy: { min: 18, max: 30 }, moderate: { min: 10, max: 38 } } },
   { key: 'humidity', label: 'Humidity', unit: '%', icon: Sun, color: 'text-optical-nir-400', bg: 'bg-optical-nir-950/20', border: 'border-optical-nir-500/20', threshold: { healthy: { min: 40, max: 80 }, moderate: { min: 20, max: 90 } } },
@@ -57,6 +58,7 @@ const statusConfig = {
   healthy: { label: 'Optimal', color: 'text-vikasa-400', icon: CheckCircle },
   moderate: { label: 'Caution', color: 'text-amber-400', icon: AlertTriangle },
   stressed: { label: 'Stress', color: 'text-red-400', icon: AlertTriangle },
+  uncalibrated: { label: 'Uncalibrated', color: 'text-amber-400', icon: Radio },
   unknown: { label: 'No Data', color: 'text-surface-500', icon: Minus },
 }
 
@@ -82,7 +84,8 @@ export const StressAnalysisCard = forwardRef<HTMLDivElement, StressAnalysisCardP
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {indicators.map(({ key, label, unit, icon: Icon, color, bg, border, threshold }) => {
               const value = values[key]
-              const status = assessIndicator(value, threshold)
+              // Raw-count NDVI estimates must not be graded against calibrated cutoffs.
+              const status = key === 'ndvi' ? ndviStatus(value, calibrated) : assessIndicator(value, threshold)
               const config = statusConfig[status]
               return (
                 <div key={key} className={`rounded-xl border p-4 ${bg} ${border}`}>

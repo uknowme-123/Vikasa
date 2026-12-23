@@ -20,7 +20,7 @@ ESP32-C3 (firmware) → Wi-Fi → Flask REST API → Supabase/Firebase PostgreSQ
 | Optical measurement sequence (dark → reference → sample) | Implemented in firmware |
 | Reflectance calculation (dark-corrected, reference-calibrated) | Implemented in firmware |
 | NDVI from calibrated reflectance only (never from raw ADC) | Enforced in firmware + backend |
-| Deterministic reading IDs (`VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}`) | Implemented |
+| Deterministic reading IDs (`VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}`) | Implemented |
 | NTP time synchronization with explicit `UNSYNCED` state | Implemented |
 | Flask API with Pydantic validation (24-field schema) | 57 tests pass ✅ |
 | Pluggable storage (in-memory dev, Supabase prod, Firebase legacy) | Implemented |

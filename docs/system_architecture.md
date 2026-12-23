@@ -12,7 +12,7 @@ Vikāsa monitors plant stress through non-invasive optical measurements. The imp
 - Reads optical sensors via ADS1115 (red/NIR channels, dark/reference/sample sequence)
 - Reads environmental sensors (DHT22 temperature/humidity, soil moisture ADC, ambient light ADC)
 - Performs dark correction and reference calibration to compute reflectance percentages
-- Generates deterministic reading IDs: `VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}`
+- Generates deterministic reading IDs: `VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}`
 - Synchronizes time via NTP with explicit `UNSYNCED` state when time is not plausible
 - POSTs validated JSON payloads to `POST /api/sensor-data` with retry logic (bounded retries, no uncontrolled loops)
 - **Does NOT** infer health labels, stress types, or classifications

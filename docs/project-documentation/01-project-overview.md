@@ -39,7 +39,7 @@ ESP32-C3 → Wi-Fi → Flask REST API → Supabase (PostgreSQL) → React Dashbo
 ## 5. Key Features
 
 - Optical measurement pipeline: dark correction → reference calibration → reflectance → NDVI
-- Unique, deterministic reading IDs (`VIKASA-{PLANT_ID}-{TIMESTAMP_MS}-{SEQUENCE}`) to prevent duplicates
+- Unique, deterministic reading IDs (`VIKASA-{PLANT_ID}-B{BOOT_ID}-{MILLIS_SINCE_BOOT}-{SEQUENCE}`) to prevent duplicates
 - NTP time synchronization; readings are explicitly marked `UNSYNCED` instead of using fake timestamps
 - Reliable HTTP transmission with bounded retries (maximum 3)
 - Strict data validation (24-field schema) on the backend
