@@ -1,5 +1,6 @@
 import { forwardRef, type HTMLAttributes } from 'react'
 import { Leaf } from 'lucide-react'
+import { ndviStatus } from '../../types/sensor'
 
 interface NDVICardProps extends HTMLAttributes<HTMLDivElement> {
   value: number | null | undefined
@@ -11,22 +12,18 @@ interface NDVICardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const statusConfig = {
-  healthy: { color: 'text-vikasa-400', glow: 'animate-pulse-glow' },
-  unhealthy: { color: 'text-red-400', glow: 'animate-pulse-glow-red' },
-  unknown: { color: 'text-surface-500', glow: '' },
-}
-
-const getNDVIStatus = (value: number | null | undefined): keyof typeof statusConfig => {
-  if (value == null || !Number.isFinite(value)) return 'unknown'
-  return value > 0.03 ? 'healthy' : 'unhealthy'
+  healthy: { color: 'text-vikasa-400', glow: 'animate-pulse-glow', text: 'HEALTHY' },
+  moderate: { color: 'text-amber-400', glow: '', text: 'MODERATE' },
+  stressed: { color: 'text-red-400', glow: 'animate-pulse-glow-red', text: 'STRESSED' },
+  uncalibrated: { color: 'text-amber-400', glow: '', text: 'UNCALIBRATED' },
+  unknown: { color: 'text-surface-500', glow: '', text: 'UNAVAILABLE' },
 }
 
 export const NDVICard = forwardRef<HTMLDivElement, NDVICardProps>(
   ({ className = '', value, label = 'NDVI', subtitle, calibrated = false, animate = true, ...props }, ref) => {
-    const derivedStatus = getNDVIStatus(value)
-    const config = statusConfig[derivedStatus]
+    const config = statusConfig[ndviStatus(value, calibrated)]
     const displayValue = value == null ? '—' : value.toFixed(3)
-    const healthText = derivedStatus === 'unknown' ? 'UNAVAILABLE' : derivedStatus === 'healthy' ? 'HEALTHY' : 'UNHEALTHY'
+    const healthText = config.text
 
     return (
       <div

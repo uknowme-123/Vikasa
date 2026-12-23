@@ -1,4 +1,4 @@
-import { forwardRef, type HTMLAttributes } from 'react'
+import { forwardRef, useId, type HTMLAttributes } from 'react'
 interface MetricCardProps extends HTMLAttributes<HTMLDivElement> {
   label: string
   value?: number | null
@@ -29,6 +29,7 @@ const fmt = (value?: number | null, unit = '', precision = 1) =>
   value == null ? '—' : `${value.toFixed(precision)}${unit ? ` ${unit}` : ''}`
 
 const Sparkline = ({ data, color = 'currentColor' }: { data?: (number | null)[]; color?: string }) => {
+  const gradientId = useId()  // unique per card; a shared id made every sparkline use the first card's gradient
   const points = data?.filter((point): point is number => typeof point === 'number' && Number.isFinite(point))
   if (!points || points.length < 2) return null
   const max = Math.max(...points, 1)
@@ -38,7 +39,7 @@ const Sparkline = ({ data, color = 'currentColor' }: { data?: (number | null)[];
   return (
     <svg className="h-12 w-full" viewBox="0 0 100 30" aria-hidden="true">
       <defs>
-        <linearGradient id="sparkline-gradient" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.3" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
@@ -65,7 +66,7 @@ const Sparkline = ({ data, color = 'currentColor' }: { data?: (number | null)[];
             return `${i === 0 ? 'M' : 'L'} ${x.toFixed(2)} ${y.toFixed(2)}`
           })
           .join(' ')}
-        stroke="url(#sparkline-gradient)"
+        stroke={`url(#${gradientId})`}
         strokeWidth="1.5"
         fill="none"
         strokeLinecap="round"

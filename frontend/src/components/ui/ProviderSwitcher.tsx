@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Database, Wifi, WifiOff, CheckCircle, XCircle, Loader2 } from 'lucide-react'
 import { Button } from './Button'
 import { AlertBanner } from './AlertBanner'
-import { setDataProvider, createFlaskProvider, demoProvider } from '../../services/api'
+import { setDataProvider, createFlaskProvider, demoProvider, getDataProvider } from '../../services/api'
 import type { SystemStatus } from '../../types/sensor'
 
 interface HealthResponse {
@@ -16,12 +17,21 @@ interface HealthResponse {
 }
 
 export function ProviderSwitcher() {
+  const queryClient = useQueryClient()
   const [apiUrl, setApiUrl] = useState('')
   const [isConnecting, setIsConnecting] = useState(false)
   const [connectionError, setConnectionError] = useState<string | null>(null)
   const [showConfig, setShowConfig] = useState(false)
   const [apiHealth, setApiHealth] = useState<SystemStatus | null>(null)
   const [checkingHealth, setCheckingHealth] = useState(false)
+
+  // Escape closes the panel, as keyboard users expect of a popover.
+  useEffect(() => {
+    if (!showConfig) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setShowConfig(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showConfig])
 
   useEffect(() => {
     const saved = localStorage.getItem('vikasa-api-url')
@@ -35,22 +45,28 @@ export function ProviderSwitcher() {
     setIsConnecting(true)
     setConnectionError(null)
     try {
-      const provider = createFlaskProvider(apiUrl.trim())
-      setDataProvider(provider)
-      localStorage.setItem('vikasa-api-url', apiUrl.trim())
-      localStorage.setItem('vikasa-demo-mode', 'false')
-      // Check health after connecting
-      const response = await fetch(`${apiUrl.trim()}/api/health`)
-      if (response.ok) {
-        const health = (await response.json()) as HealthResponse
-        setApiHealth({
-          api: health.data.status === 'healthy' ? 'connected' : 'disconnected',
-          esp32: 'unknown',
-          storageBackend: health.data.storage_backend,
-          storageHealthy: health.data.storage_healthy,
-          lastSync: null,
-        })
+      const base = apiUrl.trim().replace(/\/$/, '')
+      // Verify the API before switching, so a dead URL is never persisted.
+      const response = await fetch(`${base}/api/health`).catch(() => {
+        throw new Error(`Cannot reach ${base}. Check the URL, that the API is running, and that its CORS_ORIGIN allows this site.`)
+      })
+      const health = (await response.json().catch(() => null)) as HealthResponse | null
+      if (response.status === 503 && health?.data?.storage_healthy === false) {
+        // The API answers but its database does not, so the dashboard would only show errors.
+        throw new Error(`The API is running, but its storage (${health.data.storage_backend}) is unhealthy. Fix the storage configuration on the server, then connect again.`)
       }
+      if (!response.ok || !health?.data) throw new Error(`Health check failed with status ${response.status}. Is this the Vikāsa API URL?`)
+      setDataProvider(createFlaskProvider(base))
+      localStorage.setItem('vikasa-api-url', base)
+      localStorage.setItem('vikasa-demo-mode', 'false')
+      setApiHealth({
+        api: health.data.status === 'healthy' ? 'connected' : 'disconnected',
+        esp32: 'unknown',
+        storageBackend: health.data.storage_backend,
+        storageHealthy: health.data.storage_healthy,
+        lastSync: null,
+      })
+      void queryClient.resetQueries()
     } catch (err) {
       setConnectionError(err instanceof Error ? err.message : 'Connection failed')
     } finally {
@@ -65,6 +81,7 @@ export function ProviderSwitcher() {
     setApiUrl('')
     setApiHealth(null)
     setConnectionError(null)
+    void queryClient.resetQueries()
   }
 
   const handleCheckHealth = async () => {
@@ -88,20 +105,20 @@ export function ProviderSwitcher() {
     }
   }
 
-  const isApiMode = localStorage.getItem('vikasa-demo-mode') === 'false' && apiUrl
+  const isApiMode = getDataProvider().mode === 'api'
 
   return (
     <div className="relative">
-      <Button variant="ghost" size="sm" onClick={() => setShowConfig(!showConfig)} aria-label="API Configuration">
+      <Button variant="ghost" size="sm" onClick={() => setShowConfig(!showConfig)} aria-label="Data source settings" aria-expanded={showConfig} aria-controls="data-source-panel">
         <Database className="h-5 w-5" />
         <span className="hidden sm:inline">{isApiMode ? 'API Connected' : 'Demo Mode'}</span>
-        <span className={`h-2 w-2 rounded-full ${isApiMode ? 'bg-green-500' : 'bg-amber-500'}`} />
+        <span className={`h-2 w-2 rounded-full ${isApiMode ? 'bg-vikasa-500' : 'bg-amber-500'}`} />
       </Button>
 
       {showConfig && (
-        <div className="fixed top-14 right-4 z-50 w-80 bg-white border border-slate-200 rounded-xl shadow-lg p-4 animate-slide-down">
+        <div id="data-source-panel" role="dialog" aria-label="Data source" className="fixed top-14 right-4 z-50 w-80 bg-surface-100 border border-surface-300 rounded-xl shadow-lg p-4 animate-slide-down">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-slate-900">Data Source</h3>
+            <h3 className="font-semibold text-surface-950">Data Source</h3>
             <Button variant="ghost" size="sm" onClick={() => setShowConfig(false)}>
               <XCircle className="h-4 w-4" />
             </Button>
@@ -113,11 +130,11 @@ export function ProviderSwitcher() {
                 <CheckCircle className="h-4 w-4" />
                 <span>Connected to Flask API</span>
               </AlertBanner>
-              <div className="text-sm text-slate-600 font-mono truncate">{apiUrl}</div>
+              <div className="text-sm text-surface-600 font-mono truncate">{apiUrl}</div>
 
-<div className="pt-2 border-t border-slate-200">
+<div className="pt-2 border-t border-surface-300">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-slate-700">System Health</span>
+                    <span className="text-sm font-medium text-surface-700">System Health</span>
                     <Button variant="ghost" size="sm" onClick={() => { void handleCheckHealth(); }} loading={checkingHealth} disabled={checkingHealth}>
                       <Loader2 className="h-4 w-4" /> Check
                     </Button>
@@ -125,29 +142,29 @@ export function ProviderSwitcher() {
 
                   {apiHealth && (
                     <>
-                      <div className="grid grid-cols-3 gap-2 text-center p-3 bg-slate-50 rounded-lg">
+                      <div className="grid grid-cols-3 gap-2 text-center p-3 bg-surface-0/50 rounded-lg">
                         <div>
-                          <div className={`text-2xl font-bold ${apiHealth.api === 'connected' ? 'text-green-600' : 'text-red-600'}`}>
+                          <div className={`text-2xl font-bold ${apiHealth.api === 'connected' ? 'text-vikasa-400' : 'text-red-400'}`}>
                             {apiHealth.api === 'connected' ? '✓' : '✗'}
                           </div>
-                          <div className="text-xs text-slate-500">API</div>
+                          <div className="text-xs text-surface-500">API</div>
                         </div>
                         <div>
-                          <div className={`text-2xl font-bold ${apiHealth.esp32 === 'connected' ? 'text-green-600' : apiHealth.esp32 === 'disconnected' ? 'text-red-600' : 'text-amber-600'}`}>
+                          <div className={`text-2xl font-bold ${apiHealth.esp32 === 'connected' ? 'text-vikasa-400' : apiHealth.esp32 === 'disconnected' ? 'text-red-400' : 'text-amber-400'}`}>
                             {apiHealth.esp32 === 'connected' ? '✓' : apiHealth.esp32 === 'disconnected' ? '✗' : '?'}
                           </div>
-                          <div className="text-xs text-slate-500">ESP32</div>
+                          <div className="text-xs text-surface-500">ESP32</div>
                         </div>
                         <div>
-                          <div className={`text-2xl font-bold ${apiHealth.storageHealthy ? 'text-green-600' : 'text-amber-600'}`}>
+                          <div className={`text-2xl font-bold ${apiHealth.storageHealthy ? 'text-vikasa-400' : 'text-amber-400'}`}>
                             {apiHealth.storageHealthy ? '✓' : '?'}
                           </div>
-                          <div className="text-xs text-slate-500">Storage</div>
+                          <div className="text-xs text-surface-500">Storage</div>
                         </div>
                       </div>
 
                       {apiHealth.lastSync && (
-                        <div className="mt-2 text-xs text-slate-500">
+                        <div className="mt-2 text-xs text-surface-500">
                           Last sync: {new Date(apiHealth.lastSync).toLocaleString()}
                         </div>
                       )}
@@ -167,13 +184,15 @@ export function ProviderSwitcher() {
               </AlertBanner>
 
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-slate-700">API Base URL</label>
+                <label htmlFor="api-base-url" className="block text-sm font-medium text-surface-700">API Base URL</label>
                 <input
+                  id="api-base-url"
+                  autoFocus
                   type="text"
                   value={apiUrl}
                   onChange={(e) => setApiUrl(e.target.value)}
                   placeholder="http://localhost:5000"
-                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm placeholder:text-slate-400 focus:border-green-500 focus:outline-none focus:ring-2 focus:ring-green-500/20 w-full"
+                  className="rounded-lg border border-surface-300 bg-surface-100 px-4 py-2 text-sm placeholder:text-surface-500 focus:border-vikasa-500 focus:outline-none focus:ring-2 focus:ring-vikasa-500/20 w-full"
                   disabled={isConnecting}
                 />
                 {connectionError && (
@@ -195,7 +214,7 @@ export function ProviderSwitcher() {
                 <Wifi className="h-4 w-4 mr-1" /> Connect to API
               </Button>
 
-              <p className="text-xs text-slate-500 text-center">
+              <p className="text-xs text-surface-500 text-center">
                 Set VITE_API_BASE_URL in .env.local to persist across reloads
               </p>
             </div>

@@ -1,15 +1,13 @@
 import { Routes, Route } from 'react-router-dom'
 import { Layout } from './components/layout/Layout'
-import {
-  Alerts,
-  DatasetInspector,
-  Environment,
-  OpticalSensing,
-  Overview,
-  PlantMonitoring,
-  SensorHistory,
-  SystemStatus,
-} from './pages/DashboardPages'
+import { Alerts } from './pages/Alerts'
+import { DatasetInspector } from './pages/DatasetInspector'
+import { Environment } from './pages/Environment'
+import { OpticalSensing } from './pages/OpticalSensing'
+import { Overview } from './pages/Overview'
+import { PlantMonitoring } from './pages/PlantMonitoring'
+import { SensorHistory } from './pages/SensorHistory'
+import { SystemStatus } from './pages/SystemStatus'
 
 export default function App() {
   return (

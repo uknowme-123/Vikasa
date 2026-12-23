@@ -10,9 +10,31 @@ export interface DataProvider {
   validateCSV(file: File): Promise<CSVValidationResult>
 }
 
+// Splits one CSV line, honouring "quoted, fields" and "" escapes.
+// shortcut: quoted fields spanning several lines are not supported, switch to a CSV library if exports need them
+export function splitCSVLine(line: string): string[] {
+  const out: string[] = []
+  let field = ''
+  let quoted = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (quoted) {
+      if (ch === '"' && line[i + 1] === '"') { field += '"'; i++ }
+      else if (ch === '"') quoted = false
+      else field += ch
+    } else if (ch === '"') quoted = true
+    else if (ch === ',') { out.push(field); field = '' }
+    else field += ch
+  }
+  out.push(field)
+  return out
+}
+
 function parseCSV(text: string): CSVValidationResult {
-  const lines = text.trim() ? text.trim().split(/\r?\n/) : []
-  const columns = lines[0]?.split(',').map((value) => value.trim()) ?? []
+  const lines = text.trim() ? text.replace(/^\uFEFF/, '').trim().split(/\r?\n/).filter((line) => line.trim()) : []
+  const columns = lines[0] ? splitCSVLine(lines[0]).map((value) => value.trim()) : []
+  const rowErrors: string[] = []
+  let invalidRows = 0
   const missingColumns = EXPECTED_CSV_COLUMNS.filter((column) => !columns.includes(column))
   const extraColumns = columns.filter((column) => !EXPECTED_CSV_COLUMNS.includes(column as never))
   const missingValues: Record<string, number> = {}
@@ -20,7 +42,7 @@ function parseCSV(text: string): CSVValidationResult {
   const warnings: string[] = ['CSV data is kept separate from demo and hardware readings.', 'Review provenance and calibration before analysis.']
   for (const column of columns) missingValues[column] = 0
   lines.slice(1).forEach((line, index) => {
-    const values = line.split(',')
+    const values = splitCSVLine(line)
     const row: Record<string, string> = {}
     columns.forEach((column, columnIndex) => {
       row[column] = values[columnIndex]?.trim() ?? ''
@@ -39,10 +61,18 @@ function parseCSV(text: string): CSVValidationResult {
       soil_moisture_raw: row.soil_moisture_raw ? Number(row.soil_moisture_raw) : undefined,
       ambient_light_raw: row.ambient_light_raw ? Number(row.ambient_light_raw) : undefined,
     })
-    if (parsed.success && preview.length < 5) preview.push({ ...parsed.data, _meta: { source: 'csv', rowIndex: index + 1, validationWarnings: ['CSV provenance requires review'] } })
+    if (!parsed.success) {
+      invalidRows++
+      const issue = parsed.error.issues[0]
+      if (rowErrors.length < 5) rowErrors.push(`Row ${index + 2}: ${issue.path.join('.') || 'row'} — ${issue.message}`)
+    } else if (preview.length < 5) preview.push({ ...parsed.data, _meta: { source: 'csv', rowIndex: index + 1, validationWarnings: ['CSV provenance requires review'] } })
   })
-  const errors = missingColumns.length ? [`Missing columns: ${missingColumns.join(', ')}`] : []
-  return { valid: errors.length === 0, rowCount: Math.max(0, lines.length - 1), columns, missingColumns, extraColumns, missingValues, warnings, errors, preview }
+  const dataRows = Math.max(0, lines.length - 1)
+  const errors = [
+    ...(missingColumns.length ? [`Missing columns: ${missingColumns.join(', ')}`] : []),
+    ...(invalidRows ? [`${invalidRows} of ${dataRows} rows failed validation${invalidRows > rowErrors.length ? ' (first 5 shown)' : ''}`, ...rowErrors] : []),
+  ]
+  return { valid: errors.length === 0, rowCount: dataRows, columns, missingColumns, extraColumns, missingValues, warnings, errors, preview }
 }
 
 export const demoProvider: DataProvider = {
@@ -57,8 +87,17 @@ export const demoProvider: DataProvider = {
 export function createFlaskProvider(baseUrl: string): DataProvider {
   const api = baseUrl.replace(/\/$/, '')
   async function get<T>(path: string): Promise<T> {
-    const response = await fetch(`${api}${path}`)
-    if (!response.ok) throw new Error(`API request failed: ${response.status}`)
+    let response: Response
+    try {
+      response = await fetch(`${api}${path}`)
+    } catch {
+      // fetch only rejects when no response arrived: server down, wrong URL, or CORS blocked
+      throw new Error(`Cannot reach the API at ${api}. Check that it is running and that CORS_ORIGIN allows this site.`)
+    }
+    if (!response.ok) {
+      const body = await response.json().catch(() => null) as { error?: { message?: string } } | null
+      throw new Error(`API error ${response.status}${body?.error?.message ? `: ${body.error.message}` : ''}`)
+    }
     const body: unknown = await response.json()
     if (typeof body === 'object' && body !== null && 'data' in body) {
       return (body as { data: T }).data
@@ -66,7 +105,8 @@ export function createFlaskProvider(baseUrl: string): DataProvider {
     return body as T
   }
   async function getReadings(): Promise<SensorReadingWithMeta[]> {
-    const body = await get<unknown>('/api/readings')
+    // shortcut: backend caps limit at 1000 (default 50), add paging when history outgrows it
+    const body = await get<unknown>('/api/readings?limit=1000')
     if (Array.isArray(body)) return body as SensorReadingWithMeta[]
     if (typeof body === 'object' && body !== null && 'items' in body) {
       return (body as { items: SensorReadingWithMeta[] }).items
