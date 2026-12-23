@@ -53,7 +53,7 @@ export const NDVICard = forwardRef<HTMLDivElement, NDVICardProps>(
             </div>
 
             <div className="flex min-h-40 items-center justify-center rounded-2xl border border-surface-300/70 bg-surface-0/40 px-4 py-8 text-center">
-              <p className={`text-4xl font-bold tracking-wide sm:text-5xl ${config.color}`} aria-live="polite">
+              <p className={`min-w-0 break-words font-bold tracking-wide ${healthText.length > 9 ? 'text-2xl sm:text-3xl' : 'text-4xl sm:text-5xl'} ${config.color}`} aria-live="polite">
                 {healthText}
               </p>
             </div>
