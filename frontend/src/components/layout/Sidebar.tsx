@@ -1,11 +1,12 @@
 import { NavLink } from 'react-router-dom'
-import { Activity, AlertTriangle, FileSearch, Leaf, Radio, Server, TableProperties, Sun } from 'lucide-react'
+import { Activity, AlertTriangle, BrainCircuit, FileSearch, Leaf, Radio, Server, TableProperties, Sun } from 'lucide-react'
 import { getDataProvider } from '../../services/api'
 
 const navigation = [
   { label: 'Overview', href: '/', icon: Activity },
   { label: 'Plants', href: '/plants', icon: Leaf },
   { label: 'Optical Sensing', href: '/optical', icon: Radio },
+  { label: 'ML Model', href: '/model', icon: BrainCircuit },
   { label: 'Environment', href: '/environment', icon: Sun },
   { label: 'History', href: '/history', icon: TableProperties },
   { label: 'Alerts', href: '/alerts', icon: AlertTriangle },

@@ -1,3 +1,6 @@
+# -DemoData loads the recorded CSV readings, for showing the system without hardware.
+param([switch]$DemoData)
+
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -88,6 +91,11 @@ if (Test-HttpEndpoint -Url $healthUrl) {
         throw "Flask did not become healthy on port 5000. Check logs: $backendErrorLog"
     }
     Write-Host 'Backend is healthy on port 5000.' -ForegroundColor Green
+}
+
+if ($DemoData) {
+    & $python (Join-Path $root 'scripts\load_demo_readings.py') $backendUrl
+    if ($LASTEXITCODE -ne 0) { throw 'Loading the recorded readings failed.' }
 }
 
 if (Test-HttpEndpoint -Url "$dashboardUrl/") {

@@ -1,0 +1,98 @@
+{
+  "warning": "Demo only: one plant ID, classes measured on different days, uncalibrated white reference",
+  "features": [
+    "red_reflectance",
+    "nir_reflectance",
+    "ndvi",
+    "sim_air_temperature",
+    "sim_humidity",
+    "sim_soil_moisture",
+    "sim_ambient_light"
+  ],
+  "simulated_features": [
+    "sim_air_temperature",
+    "sim_humidity",
+    "sim_soil_moisture",
+    "sim_ambient_light"
+  ],
+  "training_range": {
+    "red_reflectance": [
+      0.002181,
+      0.038463
+    ],
+    "nir_reflectance": [
+      0.989747,
+      1.0
+    ]
+  },
+  "validation": "leave one burst out",
+  "confusion_matrix_order": [
+    "healthy",
+    "unhealthy"
+  ],
+  "readings": 357,
+  "bursts": 14,
+  "best_model": "Logistic Regression",
+  "models": {
+    "Logistic Regression": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "bursts_correct": 14,
+      "confusion_matrix": [
+        [
+          150,
+          0
+        ],
+        [
+          0,
+          207
+        ]
+      ]
+    },
+    "Random Forest": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "bursts_correct": 14,
+      "confusion_matrix": [
+        [
+          150,
+          0
+        ],
+        [
+          0,
+          207
+        ]
+      ]
+    },
+    "XGBoost": {
+      "accuracy": 0.9972,
+      "f1_macro": 0.9971,
+      "bursts_correct": 13,
+      "confusion_matrix": [
+        [
+          150,
+          0
+        ],
+        [
+          1,
+          206
+        ]
+      ]
+    }
+  },
+  "dark_only_control": {
+    "accuracy": 0.9804,
+    "f1_macro": 0.98,
+    "bursts_correct": 7,
+    "confusion_matrix": [
+      [
+        150,
+        0
+      ],
+      [
+        7,
+        200
+      ]
+    ]
+  }
+}

@@ -36,6 +36,17 @@ def test_health_and_existing_sensor_data_endpoint(client):
     assert readings.get_json()["success"] is True
 
 
+@pytest.mark.parametrize("body", ["", "{bad", "[]", "null"])
+def test_malformed_body_is_a_client_error(client, body):
+    assert client.post("/api/readings", data=body, content_type="application/json").status_code == 400
+
+
+def test_placeholder_white_reference_raises_an_alert(client):
+    client.post("/api/readings", json={**valid_payload(), "notes": "white reference is a placeholder (20000)"})
+    titles = [alert["title"] for alert in client.get("/api/alerts").get_json()["data"]["alerts"]]
+    assert "White reference not measured" in titles
+
+
 def test_reading_aliases_create_latest_history_and_plant_status(client):
     response = client.post("/api/readings", json=valid_payload())
     assert response.status_code == 201

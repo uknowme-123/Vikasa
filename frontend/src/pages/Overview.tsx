@@ -4,6 +4,7 @@ import { useAlerts, usePlants, useReadings } from '../hooks/useSensorData'
 import { getDataProvider } from '../services/api'
 import { type SensorReadingWithMeta } from '../types/sensor'
 import { Badge } from '../components/ui/Badge'
+import { MLVerdictPanel } from './MLModel'
 import { DemoNotice, Empty, ErrorState, Loading, MetricTile, Panel, PlantPicker, TrendChart } from './shared'
 import { ago, buildSeries, fmt, latest, plantNdvi, soilMetric, usePlantSelection } from './pageUtils'
 
@@ -38,7 +39,7 @@ function HealthPanel({ reading }: { reading?: SensorReadingWithMeta }) {
   return <Panel aria-labelledby="health-heading" className="flex min-w-0 flex-[2_1_520px] flex-col gap-6">
     <div className="flex flex-wrap justify-between gap-4">
       <div className="max-w-md">
-        <h2 id="health-heading" className="text-sm font-medium text-surface-800">Plant health</h2>
+        <h2 id="health-heading" className="text-sm font-medium text-surface-800">NDVI status</h2>
         <p className={`mt-2 text-4xl font-semibold tracking-tight ${h.color}`}>{h.title}</p>
         <p className="mt-2 text-sm leading-6 text-surface-800">{h.text}</p>
       </div>
@@ -89,13 +90,20 @@ export function Overview() {
   const { data: plants = [] } = usePlants()
   const providerMode = getDataProvider().mode
   const { plantId, plantIds, setPlantId, plantReadings } = usePlantSelection(readings)
-  const item = latest(plantReadings)
+  const [session, setSession] = useState('')
+  const newestFirst = [...plantReadings].sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp))
+  const sessions = [...new Map(newestFirst.map((r) => [r.session_id, r.stress_type])).entries()]
+  const activeSession = sessions.some(([id]) => id === session) ? session : ''  // another plant may not have it
+  const shown = activeSession ? newestFirst.filter((r) => r.session_id === activeSession) : newestFirst
+  const item = latest(shown)
 
   if (isLoading) return <Loading title="Loading overview" />
   if (error) return <ErrorState error={error} />
   if (!item) return <Empty text="No readings yet. Data appears here once the sensor node sends its first reading." />
 
-  const series = buildSeries(plantReadings, item)
+  const series = buildSeries(shown, item)
+  const measured = series.filter((s) => s.key === 'ndvi' || s.points.length > 0)
+  const missing = series.filter((s) => !measured.includes(s)).map((s) => s.label.toLowerCase())
   const tileValue = { temp: item.temperature_c, hum: item.humidity_pct, soil: soilMetric(item).value, light: item.ambient_light_raw } as Record<string, number | null | undefined>
 
   return <div className="mx-auto max-w-6xl space-y-6">
@@ -106,6 +114,13 @@ export function Overview() {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <PlantPicker plantIds={plantIds} value={plantId} onChange={setPlantId} />
+        {sessions.length > 1 && <label className="flex items-center gap-2">
+          <span className="sensor-label">Session</span>
+          <select value={activeSession} onChange={(event) => setSession(event.target.value)} className="rounded-lg border border-surface-300 bg-surface-100 px-2 py-1.5 font-mono text-xs text-surface-950 focus:outline-none focus:ring-2 focus:ring-vikasa-500">
+            <option value="">All (newest reading)</option>
+            {sessions.map(([id, observed]) => <option key={id} value={id}>{id}{observed ? ` · ${observed}` : ''}</option>)}
+          </select>
+        </label>}
         {providerMode === 'api' && <FreshnessBadge timestamp={latest(readings)?.timestamp} />}
       </div>
     </header>
@@ -113,15 +128,18 @@ export function Overview() {
     <DemoNotice />
 
     <div className="flex flex-wrap gap-4">
+      <MLVerdictPanel reading={item} />
       <HealthPanel reading={item} />
-      <AttentionPanel />
     </div>
 
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      {series.filter((s) => s.key !== 'ndvi').map((s) => <MetricTile key={s.key} series={s} value={tileValue[s.key]} />)}
+    <AttentionPanel />
+
+    {missing.length > 0 && <p className="text-sm text-surface-700">Not measured in {activeSession ? 'this session' : 'these readings'}: {missing.join(', ')}.</p>}
+    <div className="grid gap-4 empty:hidden sm:grid-cols-2 xl:grid-cols-4">
+      {measured.filter((s) => s.key !== 'ndvi').map((s) => <MetricTile key={s.key} series={s} value={tileValue[s.key]} />)}
     </div>
 
-    <TrendChart key={item.plant_id} series={series} />
+    <TrendChart key={`${item.plant_id}-${activeSession}`} series={measured} />
 
     {plants.length > 1 && <section aria-labelledby="plants-heading" className="space-y-3">
       <h2 id="plants-heading" className="text-base font-semibold text-surface-950">All plants</h2>

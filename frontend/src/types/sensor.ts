@@ -61,6 +61,29 @@ export interface DeviceStatus {
   nir_reference?: number
   calibration_error?: string
 }
+export interface MLPrediction {
+  verdict: 'healthy' | 'unhealthy' | null  // null: reading is unlike the training data
+  unhealthy_score: number | null
+  outside_training_range: string[]
+}
+export interface MLScore { accuracy: number; f1_macro: number; bursts_correct: number }
+export interface MLModelInfo {
+  warning: string
+  readings: number
+  bursts: number
+  best_model: string
+  models: Record<string, MLScore>
+  dark_only_control: MLScore
+}
+export interface MLSession {
+  session_id: string
+  plant_id: string
+  recorded: string | null
+  evidence: string | null
+  red_reflectance: number
+  nir_reflectance: number
+  prediction: MLPrediction
+}
 export interface AlertItem {
   id: string
   severity: 'info' | 'warning' | 'critical'
@@ -103,8 +126,10 @@ export function getRawNDVIEstimate(reading: SensorReading | null | undefined) {
   if (!reading) return undefined
   return reading.raw_ndvi_estimate ?? calculateNDVI(reading.red_raw, reading.nir_raw)
 }
+// Written into notes when reflectance used a made-up white reference; keep in sync with backend routes/operations.py.
+const PLACEHOLDER_REFERENCE_FLAG = 'white reference is a placeholder'
 export function hasCalibratedReflectance(reading: SensorReading) {
-  return typeof reading.red_reflectance === 'number' && typeof reading.nir_reflectance === 'number'
+  return !reading.notes?.includes(PLACEHOLDER_REFERENCE_FLAG) && typeof reading.red_reflectance === 'number' && typeof reading.nir_reflectance === 'number'
 }
 export function displayValue(value: number | null | undefined, unit = '') {
   return value == null ? 'Not available' : `${value.toLocaleString()}${unit ? ` ${unit}` : ''}`

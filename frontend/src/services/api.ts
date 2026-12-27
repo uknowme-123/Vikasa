@@ -1,4 +1,4 @@
-import { EXPECTED_CSV_COLUMNS, SensorReadingSchema, type AlertItem, type CSVValidationResult, type PlantSummary, type SensorReadingWithMeta, type SystemStatus } from '../types/sensor'
+import { EXPECTED_CSV_COLUMNS, SensorReadingSchema, type AlertItem, type CSVValidationResult, type MLModelInfo, type MLPrediction, type MLSession, type PlantSummary, type SensorReadingWithMeta, type SystemStatus } from '../types/sensor'
 import * as demo from './demoData'
 
 export interface DataProvider {
@@ -11,6 +11,12 @@ export interface DataProvider {
   // API mode only: download link for every stored reading, and the device calibration command.
   csvExportUrl?: string
   requestCalibration?(plantId: string, apiKey: string): Promise<void>
+  // API mode only: the trained model runs on the server.
+  ml?: {
+    getModel(): Promise<MLModelInfo>
+    getSessions(): Promise<MLSession[]>
+    predict(redPct: number, nirPct: number): Promise<MLPrediction>
+  }
 }
 
 // Splits one CSV line, honouring "quoted, fields" and "" escapes.
@@ -170,6 +176,11 @@ export function createFlaskProvider(baseUrl: string): DataProvider {
     mode: 'api',
     csvExportUrl: `${api}/api/readings/export.csv`,
     requestCalibration,
+    ml: {
+      getModel: () => get<MLModelInfo>('/api/ml/model'),
+      getSessions: () => get<MLSession[]>('/api/ml/sessions'),
+      predict: (redPct, nirPct) => get<MLPrediction>(`/api/ml/predict?red_reflectance=${redPct}&nir_reflectance=${nirPct}`),
+    },
     getReadings,
     getPlantSummaries,
     getSystemStatus,

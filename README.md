@@ -132,7 +132,10 @@ The schema in `backend/app/schemas/sensor.py` is the source of truth (24 columns
 | `/api/plants/summaries` | GET | Per-plant summaries |
 | `/api/plants/<plant_id>/status` | GET | Plant status + latest reading |
 | `/api/system/status` | GET | Connectivity (honest: `esp32: "unknown"`) |
-| `/api/alerts` | GET | Empty, `generated: false` |
+| `/api/alerts` | GET | Data-quality and device alerts |
+| `/api/ml/model` | GET | Demo model scores and limits |
+| `/api/ml/sessions` | GET | Verdict for the newest reading of each session |
+| `/api/ml/predict` | GET | Verdict for `red_reflectance` and `nir_reflectance` (percent) |
 
 ## Build & Test
 
@@ -179,10 +182,9 @@ pio test -e native-test  # Unit tests (requires native platform)
 | **In-memory storage (default)** | Not persistent across restarts. Use `STORAGE_BACKEND=supabase` with valid credentials for persistence. |
 | **No authentication** | Development only. Production requires API keys, JWT, or mTLS. |
 | **ESP32 connectivity not verified** | `/api/system/status` reports `esp32: "unknown"` honestly; no CI hardware verification. |
-| **Alert generation not implemented** | `/api/alerts` returns empty list with `generated: false`. |
 | **Raw NDVI estimate ≠ calibrated NDVI** | Do not use `raw_ndvi_estimate` for plant health decisions. |
 | **Calibration pending** | Physical ADS1115 + transimpedance amplifier, LED driver, reference standard (Spectralon), and reflectance linearity not yet validated. |
-| **ML pipeline not connected** | No TinyML inference or model scoring; `ml/` directory contains scaffolding only. |
+| **ML model is a demo** | `ml/train_demo.py` trains healthy vs unhealthy on 357 readings from one plant ID, with classes measured on different days and an uncalibrated white reference. The API gives no verdict outside its training range. No TinyML inference. |
 | **Database migrations** | No migration management for Supabase schema changes. |
 | **Production Supabase/Firebase** | Requires valid credentials; step-by-step Supabase + Render + Vercel setup is in [docs/deployment.md](docs/deployment.md). |
 
@@ -214,4 +216,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines (to be added).
 
 ---
 
-*This repository contains a working implementation of the data pipeline (ESP32 → Flask → Supabase → Dashboard). Hardware calibration, ML inference, and alerting remain as documented future work. Any circuit details, sensor choices, or model claims should be treated as preliminary until formally validated.*
+*This repository contains a working implementation of the data pipeline (ESP32 → Flask → Supabase → Dashboard). Hardware calibration, a validated ML model, and alerting remain as documented future work. Any circuit details, sensor choices, or model claims should be treated as preliminary until formally validated.*

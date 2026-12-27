@@ -15,6 +15,7 @@ from backend.app.utils.logging import get_correlation_id
 
 STALE_AFTER_MINUTES = 10
 UNSYNCED_FLAG = "device clock unsynced"
+PLACEHOLDER_REFERENCE_FLAG = "white reference is a placeholder"  # keep in sync with frontend/src/types/sensor.ts
 
 
 def walk_readings(storage: StorageService):
@@ -57,6 +58,12 @@ def data_quality_alerts(latest: dict[str, tuple[SensorReadingResponse, int]], no
                 "id": f"unsynced-{reading.reading_id}", "severity": "warning", "plantId": plant_id, "timestamp": stamp,
                 "title": "Device clock not synced",
                 "detail": "Latest reading was stamped with server receive time because the device had no NTP time.",
+            })
+        if reading.notes and PLACEHOLDER_REFERENCE_FLAG in reading.notes:
+            alerts.append({
+                "id": f"reference-{plant_id}", "severity": "warning", "plantId": plant_id, "timestamp": stamp,
+                "title": "White reference not measured",
+                "detail": f"{plant_id} reflectance uses a placeholder reference. Calibrate with a white card.",
             })
         if (reading.red_raw is not None or reading.nir_raw is not None) and reading.red_reflectance is None:
             alerts.append({

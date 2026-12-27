@@ -10,6 +10,7 @@ from backend.app.utils.logging import get_logger, setup_logging
 from backend.app.utils.errors import ConfigurationError, register_error_handlers
 from backend.app.routes.devices import device_alerts, register_device_routes
 from backend.app.routes.health import register_health_routes
+from backend.app.routes.ml import register_ml_routes
 from backend.app.routes.operations import data_quality_alerts, latest_by_plant, register_operations_routes
 from backend.app.routes.sensor_data import register_sensor_routes
 
@@ -88,6 +89,7 @@ def create_app() -> Flask:
     app.register_blueprint(register_sensor_routes(storage))
     app.register_blueprint(register_operations_routes(storage))
     app.register_blueprint(register_device_routes())
+    app.register_blueprint(register_ml_routes(storage))
 
     from backend.app.services.telegram import get_telegram_service
     telegram = get_telegram_service()

@@ -3,6 +3,7 @@ import { Layout } from './components/layout/Layout'
 import { Alerts } from './pages/Alerts'
 import { DatasetInspector } from './pages/DatasetInspector'
 import { Environment } from './pages/Environment'
+import { MLModel } from './pages/MLModel'
 import { OpticalSensing } from './pages/OpticalSensing'
 import { Overview } from './pages/Overview'
 import { PlantMonitoring } from './pages/PlantMonitoring'
@@ -16,6 +17,7 @@ export default function App() {
         <Route path="/" element={<Overview />} />
         <Route path="/plants" element={<PlantMonitoring />} />
         <Route path="/optical" element={<OpticalSensing />} />
+        <Route path="/model" element={<MLModel />} />
         <Route path="/environment" element={<Environment />} />
         <Route path="/history" element={<SensorHistory />} />
         <Route path="/alerts" element={<Alerts />} />

@@ -1,0 +1,89 @@
+{
+  "warning": "Demo only: one plant ID, classes measured on different days, uncalibrated white reference",
+  "features": [
+    "red_reflectance",
+    "nir_reflectance",
+    "ndvi"
+  ],
+  "simulated_features": [],
+  "training_range": {
+    "red_reflectance": [
+      0.002181,
+      0.038463
+    ],
+    "nir_reflectance": [
+      0.989747,
+      1.0
+    ]
+  },
+  "validation": "leave one burst out",
+  "confusion_matrix_order": [
+    "healthy",
+    "unhealthy"
+  ],
+  "readings": 357,
+  "bursts": 14,
+  "best_model": "Random Forest",
+  "models": {
+    "Logistic Regression": {
+      "accuracy": 0.9944,
+      "f1_macro": 0.9943,
+      "bursts_correct": 12,
+      "confusion_matrix": [
+        [
+          150,
+          0
+        ],
+        [
+          2,
+          205
+        ]
+      ]
+    },
+    "Random Forest": {
+      "accuracy": 1.0,
+      "f1_macro": 1.0,
+      "bursts_correct": 14,
+      "confusion_matrix": [
+        [
+          150,
+          0
+        ],
+        [
+          0,
+          207
+        ]
+      ]
+    },
+    "XGBoost": {
+      "accuracy": 0.9972,
+      "f1_macro": 0.9971,
+      "bursts_correct": 13,
+      "confusion_matrix": [
+        [
+          150,
+          0
+        ],
+        [
+          1,
+          206
+        ]
+      ]
+    }
+  },
+  "dark_only_control": {
+    "accuracy": 0.9244,
+    "f1_macro": 0.9199,
+    "bursts_correct": 13,
+    "confusion_matrix": [
+      [
+        123,
+        27
+      ],
+      [
+        0,
+        207
+      ]
+    ]
+  }
+}

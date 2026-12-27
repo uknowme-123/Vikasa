@@ -54,7 +54,7 @@ def register_sensor_routes(storage: StorageService) -> Blueprint:
         require_ingest_key()
 
         try:
-            data = request.get_json()
+            data = request.get_json(silent=True)  # a parse error must be a 400, not a storage error
             if data is None:
                 raise ValidationError("Request body must be valid JSON")
 

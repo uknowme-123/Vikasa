@@ -3,7 +3,7 @@ import { getRawNDVIEstimate, hasCalibratedReflectance, ndviStatus, type SensorRe
 import { Badge } from '../components/ui/Badge'
 
 export const latest = (items: SensorReadingWithMeta[]) => [...items].sort((a, b) => +new Date(b.timestamp) - +new Date(a.timestamp))[0]
-export function statusBadge(value?: string | null) { return <Badge variant={value === 'healthy' || value === 'connected' ? 'success' : value === 'severe' || value === 'disconnected' ? 'danger' : value === 'unknown' ? 'neutral' : 'warning'}>{value ?? 'Not available'}</Badge> }
+export function statusBadge(value?: string | null) { return <Badge variant={value === 'healthy' || value === 'connected' ? 'success' : value === 'severe' || value === 'disconnected' ? 'danger' : value == null || value === 'unknown' ? 'neutral' : 'warning'}>{value ?? 'Not available'}</Badge> }
 // Keeps one plant in view: starts on the newest reading's plant, then stays put so the page never flips between plants.
 export function usePlantSelection(readings: SensorReadingWithMeta[]) {
   const [chosen, setChosen] = useState<string>()
@@ -62,7 +62,20 @@ export function scale(points: Series['points']) {
 }
 
 export function linePath(points: Series['points'], w: number, h: number) {
-  if (points.length < 2) return ''
+  return lineSegments(points, w, h).map((segment) => segment.line).join(' ')
+}
+
+const GAP_MS = 30 * 60_000
+// A silence longer than GAP_MS starts a new segment, so the chart never draws values nobody measured.
+export function lineSegments(points: Series['points'], w: number, h: number) {
+  if (points.length < 2) return []
   const s = scale(points)
-  return points.map((p, i) => `${i ? 'L' : 'M'}${(s.x(p.t) * w).toFixed(1)} ${(s.y(p.v) * h).toFixed(1)}`).join(' ')
+  const groups: Series['points'][] = []
+  points.forEach((p, i) => { if (i && p.t - points[i - 1].t <= GAP_MS) groups[groups.length - 1].push(p); else groups.push([p]) })
+  return groups.map((group) => {
+    const xy = group.map((p) => `${(s.x(p.t) * w).toFixed(1)} ${(s.y(p.v) * h).toFixed(1)}`)
+    if (xy.length === 1) xy.push(xy[0])  // zero-length line: the round cap draws a dot
+    const x = (p: { t: number }) => (s.x(p.t) * w).toFixed(1)
+    return { line: `M${xy.join(' L')}`, area: `M${x(group[0])} ${h} L${xy.join(' L')} L${x(group[group.length - 1])} ${h} Z` }
+  })
 }
