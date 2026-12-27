@@ -7,7 +7,7 @@ REQUIRES REAL VIKĀSA HARDWARE DATA: Yes - feature extraction requires actual se
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Any
 import pandas as pd
 import numpy as np
 
@@ -166,7 +166,13 @@ def get_environmental_feature_names() -> List[str]:
     ]
 
 
-def get_all_feature_names() -> List[str]:
-    """Return all feature column names (optical + environmental)."""
+def get_all_feature_names(include_soil: bool = True) -> List[str]:
+    """Return all model input columns (optical + environmental).
+
+    Labels and IDs (stress_type, health_label, plant_id, ...) are never inputs.
+    include_soil=False drops soil moisture: when stress is induced by withholding
+    water, soil moisture alone reveals the label, so train both ways and compare.
+    """
     from .optical import get_optical_feature_names
-    return get_optical_feature_names() + get_environmental_feature_names()
+    env = [c for c in get_environmental_feature_names() if include_soil or not c.startswith('soil_')]
+    return get_optical_feature_names() + env

@@ -79,6 +79,9 @@ TIMESTAMP_COLUMN = 'timestamp'
 # Label columns
 LABEL_COLUMNS = ['health_label', 'stress_type', 'label_evidence', 'species']
 
+# Fixed class vocabulary; keep in sync with backend/app/schemas/sensor.py
+ALLOWED_HEALTH_LABELS = ('healthy', 'moderate', 'severe')
+
 
 @dataclass
 class ValidationResult:
@@ -146,7 +149,17 @@ def validate_schema(df: pd.DataFrame) -> ValidationResult:
             null_count = df[col].isnull().sum()
             if null_count == row_count and row_count > 0:
                 warnings.append(f"Label column '{col}' has all null values")
-    
+
+    # A typo like "Moderate" would silently become its own class
+    if 'health_label' in df.columns:
+        bad = sorted(set(df['health_label'].dropna().astype(str)) - set(ALLOWED_HEALTH_LABELS))
+        if bad:
+            errors.append(f"health_label has values outside {list(ALLOWED_HEALTH_LABELS)}: {bad}")
+    if 'stress_type' in df.columns:
+        values = df['stress_type'].dropna().astype(str)
+        if values.nunique() != values.str.strip().str.lower().nunique():
+            warnings.append(f"stress_type has values differing only by case/spaces: {sorted(values.unique())}")
+
     # Validate numeric ranges
     for col, (min_val, max_val) in VALID_RANGES.items():
         if col in df.columns:
@@ -252,6 +265,13 @@ def validate_training_readiness(df: pd.DataFrame) -> Dict[str, Any]:
     elif df['label_evidence'].isnull().all():
         ml_warnings.append("label_evidence column exists but all values are null - labels unverified")
     
+    # A session holding only one class lets the model learn that day's conditions instead of stress
+    if {'session_id', 'health_label'} <= set(df.columns) and df['health_label'].nunique() > 1:
+        per_session = df.dropna(subset=['health_label']).groupby('session_id')['health_label'].nunique()
+        single = sorted(per_session[per_session == 1].index.astype(str))
+        if single:
+            ml_warnings.append(f"Sessions with only one health_label class (mix classes per session): {single}")
+
     # Need environmental features
     env_cols = ['temperature_c', 'humidity_pct', 'soil_moisture_pct', 'ambient_light_raw']
     missing_env = [c for c in env_cols if c not in df.columns or df[c].isnull().all()]
