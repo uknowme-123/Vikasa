@@ -42,8 +42,6 @@ static void load_optical_reference(OpticalSensorDriver* optical) {
 #endif
 }
 
-// Default measurement interval (5 minutes)
-#define DEFAULT_MEASUREMENT_INTERVAL_MS (5 * 60 * 1000)
 #define MAX_CONSECUTIVE_FAILURES 5
 
 // Wi-Fi callbacks
@@ -77,7 +75,7 @@ bool vikasa_init(VikasaFirmware* fw) {
     strncpy(fw->operator_id, DEVICE_OPERATOR_ID, MAX_OPERATOR_ID_LEN);
     fw->species[0] = '\0';
     
-    fw->measurement_interval_ms = DEFAULT_MEASUREMENT_INTERVAL_MS;
+    fw->measurement_interval_ms = MEASUREMENT_INTERVAL_MS;
     fw->consecutive_failures = 0;
     fw->measurement_in_progress = false;
     

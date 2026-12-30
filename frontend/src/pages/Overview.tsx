@@ -5,6 +5,7 @@ import { getDataProvider } from '../services/api'
 import { type SensorReadingWithMeta } from '../types/sensor'
 import { Badge } from '../components/ui/Badge'
 import { MLVerdictPanel } from './MLModel'
+import { compareWithReference, HEALTHY_REFERENCE } from './leafMatch'
 import { DemoNotice, Empty, ErrorState, Loading, MetricTile, Panel, PlantPicker, TrendChart } from './shared'
 import { ago, buildSeries, fmt, latest, plantNdvi, soilMetric, usePlantSelection } from './pageUtils'
 
@@ -31,6 +32,23 @@ const HEALTH = {
   uncalibrated: { title: 'Needs calibration', text: 'The NDVI shown is estimated from raw sensor counts, so it is not a health result yet.', color: 'text-sky-300', dot: 'bg-sky-300' },
   unknown: { title: 'No optical data', text: 'This plant has no RED and NIR reading yet.', color: 'text-surface-800', dot: 'bg-surface-700' },
 } as const
+
+const LEAF_MATCH = {
+  match: { title: 'Matches healthy reference leaf', color: 'text-vikasa-400' },
+  different: { title: 'Different from healthy reference', color: 'text-amber-400' },
+  'no-leaf': { title: 'No leaf detected', color: 'text-surface-800' },
+}
+
+function LeafMatchPanel({ readings }: { readings: SensorReadingWithMeta[] }) {
+  const match = compareWithReference(readings)
+  if (!match) return null
+  return <Panel aria-labelledby="leaf-match-heading" className="min-w-0 space-y-2">
+    <h2 id="leaf-match-heading" className="text-sm font-medium text-surface-800">Live leaf check</h2>
+    <p role="status" className={`text-4xl font-semibold tracking-tight ${LEAF_MATCH[match.result].color}`}>{LEAF_MATCH[match.result].title}</p>
+    <p className="text-sm text-surface-800">Red {match.red.toLocaleString()} (reference {HEALTHY_REFERENCE.red.toLocaleString()}) · NIR {match.nir.toLocaleString()} (reference {HEALTHY_REFERENCE.nir.toLocaleString()}) · as of {new Date(match.timestamp).toLocaleTimeString()}</p>
+    <p className="text-xs text-surface-700">Compares the sensor signal with one healthy leaf in the same position. Not an ML prediction or a diagnosis: a moved leaf also reads as different.</p>
+  </Panel>
+}
 
 function HealthPanel({ reading }: { reading?: SensorReadingWithMeta }) {
   const { value, calibrated, status } = plantNdvi(reading)
@@ -126,6 +144,8 @@ export function Overview() {
     </header>
 
     <DemoNotice />
+
+    <LeafMatchPanel readings={plantReadings} />
 
     <div className="flex flex-wrap gap-4">
       <MLVerdictPanel reading={item} />

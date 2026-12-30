@@ -83,6 +83,7 @@ export interface MLSession {
   red_reflectance: number
   nir_reflectance: number
   prediction: MLPrediction
+  not_calibrated: boolean
 }
 export interface AlertItem {
   id: string
@@ -128,6 +129,15 @@ export function getRawNDVIEstimate(reading: SensorReading | null | undefined) {
 }
 // Written into notes when reflectance used a made-up white reference; keep in sync with backend routes/operations.py.
 const PLACEHOLDER_REFERENCE_FLAG = 'white reference is a placeholder'
+// The recorded demo set is exempt because the ML model was trained on it; keep in sync with backend routes/ml.py.
+// So are live readings the USB bridge shifted back to that set's empty-sensor baseline.
+const DRIFT_CORRECTED_FLAG = 'empty-sensor drift corrected'
+export function driftCorrected(reading: SensorReading) {
+  return !!reading.notes?.includes(DRIFT_CORRECTED_FLAG)
+}
+export function verdictWithheld(reading: SensorReading) {
+  return !!reading.notes?.includes(PLACEHOLDER_REFERENCE_FLAG) && !driftCorrected(reading) && reading.operator_id !== 'CSV-IMPORT'
+}
 export function hasCalibratedReflectance(reading: SensorReading) {
   return !reading.notes?.includes(PLACEHOLDER_REFERENCE_FLAG) && typeof reading.red_reflectance === 'number' && typeof reading.nir_reflectance === 'number'
 }

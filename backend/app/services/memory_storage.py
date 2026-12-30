@@ -73,6 +73,11 @@ class InMemoryStorage(StorageService):
             logger.info("Created reading", extra={"reading_id": reading.reading_id, "plant_id": reading.plant_id})
             return response
 
+    def add(self, readings: List[SensorReadingResponse]) -> None:
+        """Keep readings another store has already accepted."""
+        with self._lock:
+            self._readings.update({r.reading_id: r for r in readings})
+
     async def get_reading(self, reading_id: str) -> Optional[SensorReadingResponse]:
         """Get a single reading by ID."""
         with self._lock:

@@ -1,0 +1,10 @@
+NDVI status rule on 18 SIMULATED rows: {
+  'made-up label=healthy, rule says=healthy': 6,
+  'made-up label=moderate, rule says=healthy': 6,
+  'made-up label=severe, rule says=moderate': 6
+}
+ndvi=0.5 calibrated=true -> healthy
+ndvi=0.4999 calibrated=true -> moderate
+ndvi=0.2 calibrated=true -> moderate
+ndvi=0.1999 calibrated=true -> stressed
+ndvi=0.7 calibrated=false -> uncalibrated

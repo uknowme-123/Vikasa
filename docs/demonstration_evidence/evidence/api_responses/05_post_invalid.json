@@ -1,0 +1,18 @@
+{
+  "data": null,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "details": {
+      "errors": [
+        ": Value error, NDVI requires calibrated reflectance values"
+      ]
+    },
+    "message": "Validation failed"
+  },
+  "meta": {
+    "request_id": "679a2c2d",
+    "timestamp": "2026-12-26T20:56:19.416451Z",
+    "version": "1.0"
+  },
+  "success": false
+}

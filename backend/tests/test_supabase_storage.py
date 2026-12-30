@@ -169,6 +169,9 @@ def test_initialize_uses_supabase_client_factory():
 
     assert storage._initialized is True
     assert storage._client is client
+    # HTTP/2 shares one connection between threads and breaks under parallel requests
+    http = import_module.return_value.ClientOptions.call_args.kwargs["httpx_client"]
+    assert http._transport._pool._http2 is False
 
 
 def test_create_returns_response_and_preserves_nullable_optical_data(sample_reading_create):

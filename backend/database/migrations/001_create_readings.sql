@@ -97,3 +97,11 @@ create index readings_plant_timestamp_idx
 
 create index readings_session_timestamp_idx
     on public.readings (session_id, timestamp desc);
+
+-- Only the backend's secret key may use this table. With row security on and no policies, the public
+-- (anon/publishable) key can read and write nothing.
+alter table public.readings enable row level security;
+revoke all on public.readings from anon, authenticated;
+
+-- Supabase no longer grants access to new tables automatically (changelog 45329).
+grant select, insert, update, delete on public.readings to service_role;

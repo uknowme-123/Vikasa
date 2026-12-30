@@ -1,0 +1,16 @@
+TC01 part A - test vectors (firmware C++ and ml/features/optical.py)
+  PASS  Round numbers            firmware expected=(5.0, 40.0, 0.7778) actual=(5.0, 40.0, 0.7778)
+  PASS  Round numbers            python   expected=(5.0, 40.0, 0.7778) actual=(5.0, 40.0, 0.7778)
+  PASS  Equal bands              firmware expected=(25.0, 25.0, 0.0) actual=(25.0, 25.0, 0.0)
+  PASS  Equal bands              python   expected=(25.0, 25.0, 0.0) actual=(25.0, 25.0, 0.0)
+  PASS  Red above NIR            firmware expected=(50.0, 25.0, -0.3333) actual=(50.0, 25.0, -0.3333)
+  PASS  Red above NIR            python   expected=(50.0, 25.0, -0.3333) actual=(50.0, 25.0, -0.3333)
+  PASS  Firmware stub values     firmware expected=(54.727, 80.7594, 0.1921) actual=(54.727, 80.7594, 0.1921)
+  PASS  Firmware stub values     python   expected=(54.727, 80.7594, 0.1921) actual=(54.727, 80.7594, 0.1921)
+  PASS  Reference below dark     firmware expected=None actual=None
+  PASS  Reference below dark     python   expected=None actual=None
+  PASS  No light in either band  firmware expected=None actual=None
+  PASS  No light in either band  python   expected=None actual=None
+TC01 part B - recompute the 18 SIMULATED rows of simulated_dataset.csv
+  PASS  rows=18 largest NDVI difference=0.00005 (limit 0.001)
+TC01 failed checks: 0

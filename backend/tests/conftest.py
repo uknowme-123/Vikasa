@@ -1,5 +1,11 @@
 """Pytest configuration and fixtures for Vikāsa backend tests."""
 
+import os
+
+# Set before the app loads .env, so tests never use the real database or write key
+os.environ["STORAGE_BACKEND"] = "memory"
+os.environ["INGEST_API_KEY"] = ""
+
 import pytest
 import asyncio
 from datetime import datetime

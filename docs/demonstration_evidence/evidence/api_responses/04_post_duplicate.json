@@ -1,0 +1,16 @@
+{
+  "data": null,
+  "error": {
+    "code": "DUPLICATE_RESOURCE",
+    "details": {
+      "reading_id": "VIKASA-SIM-FW-B1-205615-001"
+    },
+    "message": "Reading with ID VIKASA-SIM-FW-B1-205615-001 already exists"
+  },
+  "meta": {
+    "request_id": "0e342239",
+    "timestamp": "2026-12-26T20:56:19.410456Z",
+    "version": "1.0"
+  },
+  "success": false
+}

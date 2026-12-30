@@ -83,7 +83,7 @@ The following items remain unverified or unimplemented:
 
 - **Hardware calibration**: Physical ADS1115 + transimpedance amplifier circuit, LED driver, reference standard (Spectralon), reflectance linearity not yet validated
 - **Optical measurement accuracy**: Dark current stability, temperature compensation, long-term drift not characterized
-- **ML inference**: No TinyML model deployed on ESP32 or server-side; `ml/` directory contains pipeline scaffolding only
+- **ML inference**: The demo Random Forest runs on the server and on the ESP32 (`hardware/usb_logger/model.h`, made by `python -m ml.export.esp32_forest`; checked with `scripts/check_board_model.py`). Not validated on new plants
 - **Alert generation**: `/api/alerts` returns empty with `generated: false`; Telegram integration not connected
 - **Authentication**: No auth on API endpoints; development only
 - **ESP32 connectivity**: Not verified in CI; `/api/system/status` honestly reports `unknown`

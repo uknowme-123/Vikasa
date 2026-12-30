@@ -1,0 +1,5 @@
+Readings sent to the ESP32:        357
+Same class as scikit-learn:        357 of 357
+Same score (difference < 0.00001): 357 of 357
+Time per prediction on the ESP32:  median 387 us, longest 817 us
+These are the training readings: this proves the conversion, not the accuracy on new leaves.

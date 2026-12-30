@@ -149,8 +149,8 @@ static bool optical_init(OpticalSensorDriver* drv) {
     // Reference measurements reuse sample channels but taken with reference standard
     drv->red_channel = ADS1115_CHANNEL_0;
     drv->nir_channel = ADS1115_CHANNEL_1;
-    drv->red_dark_channel = ADS1115_CHANNEL_2;
-    drv->nir_dark_channel = ADS1115_CHANNEL_3;
+    drv->red_dark_channel = ADS1115_CHANNEL_0;  // Same photodiodes, read with the LEDs off
+    drv->nir_dark_channel = ADS1115_CHANNEL_1;
     drv->red_ref_channel = ADS1115_CHANNEL_0;  // Same as red, measured with reference
     drv->nir_ref_channel = ADS1115_CHANNEL_1;  // Same as nir, measured with reference
     
@@ -201,11 +201,17 @@ static OpticalReading optical_read_channel(OpticalSensorDriver* drv, OpticalChan
             return reading;
     }
     
-    const int16_t raw = drv->ads1115->read_single_ended(drv->ads1115, ads_channel);
-    if (!drv->ads1115->last_read_valid) {
-        strncpy(reading.error_message, "ADS1115 read failed", sizeof(reading.error_message) - 1);
-        return reading;
+    // Same averaging and LED settling as the USB logger sketch, so its drift correction and the ML model still apply
+    int32_t sum = 0;
+    for (int i = 0; i < OPTICAL_SAMPLES; i++) {
+        sum += drv->ads1115->read_single_ended(drv->ads1115, ads_channel);
+        if (!drv->ads1115->last_read_valid) {
+            strncpy(reading.error_message, "ADS1115 read failed", sizeof(reading.error_message) - 1);
+            return reading;
+        }
+        delay(5);
     }
+    const int16_t raw = sum > 0 ? (int16_t)(sum / OPTICAL_SAMPLES) : 0;  // noise can dip below 0
     const float voltage = ads1115_voltage_from_raw(raw);
     
     reading.adc_raw = (uint16_t)raw;
@@ -264,7 +270,7 @@ static bool optical_measure_all(OpticalSensorDriver* drv,
     
     // 1. Dark readings (LEDs off)
     if (!drv->set_leds(drv, false, false)) return false;
-    delay(10);  // Settling time
+    delay(OPTICAL_SETTLE_MS);
     
     if (red_dark) *red_dark = drv->read_channel(drv, OPTICAL_RED_DARK);
     if (nir_dark) *nir_dark = drv->read_channel(drv, OPTICAL_NIR_DARK);
@@ -275,7 +281,7 @@ static bool optical_measure_all(OpticalSensorDriver* drv,
     
     // 2. Sample readings (LEDs on, leaf in place)
     if (!drv->set_leds(drv, true, true)) return false;
-    delay(50);  // LED warm-up + settling
+    delay(OPTICAL_SETTLE_MS);
     if (red_raw) *red_raw = drv->read_channel(drv, OPTICAL_RED);
     if (nir_raw) *nir_raw = drv->read_channel(drv, OPTICAL_NIR);
     
@@ -301,11 +307,11 @@ bool optical_capture_reference(OpticalSensorDriver* drv, char* error, size_t err
         return false;
     }
     drv->set_leds(drv, false, false);
-    delay(10);
+    delay(OPTICAL_SETTLE_MS);
     const OpticalReading red_dark = drv->read_channel(drv, OPTICAL_RED_DARK);
     const OpticalReading nir_dark = drv->read_channel(drv, OPTICAL_NIR_DARK);
     drv->set_leds(drv, true, true);
-    delay(50);
+    delay(OPTICAL_SETTLE_MS);
     uint32_t red_sum = 0, nir_sum = 0;
     bool ok = red_dark.valid && nir_dark.valid;
     for (int i = 0; ok && i < samples; i++) {
@@ -411,7 +417,9 @@ ReflectanceResult calculate_reflectance(
     if (ndvi_denom > 0) {
         result.ndvi = (nir_refl - red_refl) / ndvi_denom;
     } else {
-        result.ndvi = 0.0f;
+        // No light came back in either band: that is a fault, not an NDVI of 0
+        strncpy(result.error_message, "No reflected light in either band", sizeof(result.error_message) - 1);
+        return result;
     }
     
     // Clamp NDVI
@@ -457,7 +465,7 @@ static Dht22Reading dht22_read(Dht22Driver* drv) {
 }
 
 static bool dht22_init(Dht22Driver* drv, int pin) {
-    if (!drv || pin != PIN_DHT22) return false;
+    if (!drv || pin < 0 || pin != PIN_DHT22) return false;
     drv->pin = pin;
     dht22_device.begin();
     drv->initialized = true;
@@ -531,6 +539,7 @@ static SoilMoistureReading soil_read(SoilMoistureDriver* drv) {
 
 static bool soil_init(SoilMoistureDriver* drv) {
     if (!drv) return false;
+    if (!drv->use_ads1115 && drv->adc_pin < 0) return false;  // not wired: a floating pin would report made-up values
     if (drv->use_ads1115 && (!drv->ads1115 || !drv->ads1115->initialized)) return false;
     
     drv->dry_raw = 3000;
@@ -612,6 +621,7 @@ static AmbientLightReading ambient_read(AmbientLightDriver* drv) {
 
 static bool ambient_init(AmbientLightDriver* drv) {
     if (!drv) return false;
+    if (!drv->use_ads1115 && drv->adc_pin < 0) return false;  // not wired
     if (drv->use_ads1115 && (!drv->ads1115 || !drv->ads1115->initialized)) return false;
     drv->initialized = true;
     drv->lux_per_adc = 1.0f;

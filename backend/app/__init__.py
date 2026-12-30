@@ -21,11 +21,13 @@ def create_storage_service():
         from backend.app.services.firebase_storage import FirebaseStorage
         return FirebaseStorage()
     if config.storage_backend == "supabase":
+        from backend.app.services.cached_storage import CachedStorage
         from backend.app.services.supabase_storage import SupabaseStorage
-        return SupabaseStorage(
+        return CachedStorage(SupabaseStorage(
             url=config.supabase_url,
             key=config.supabase_service_role_key,
-        )
+            timeout=config.supabase_timeout_seconds,
+        ))
     if config.storage_backend != "memory":
         # A typo must not silently fall back to a store that loses everything on restart.
         raise ConfigurationError(

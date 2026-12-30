@@ -1,0 +1,23 @@
+{
+  "reading_id": "VIKASA-SIM-FW-B1-205615-001",
+  "plant_id": "SIM-FW",
+  "session_id": "SIM-TC03",
+  "timestamp": "2026-12-26T20:56:15Z",
+  "operator_id": "TC03-SCRIPT",
+  "notes": "SIMULATED - firmware development-mode stub values",
+  "red_raw": 2100,
+  "nir_raw": 3200,
+  "red_dark": 45,
+  "nir_dark": 52,
+  "red_reference": 3800,
+  "nir_reference": 3950,
+  "red_reflectance": 54.727,
+  "nir_reflectance": 80.759,
+  "ndvi": 0.192,
+  "temperature_c": 24.5,
+  "humidity_pct": 62.3,
+  "soil_moisture_raw": 1850,
+  "soil_moisture_pct": 42.1,
+  "ambient_light_raw": 2900,
+  "test_only": true
+}

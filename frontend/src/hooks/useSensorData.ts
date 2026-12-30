@@ -5,7 +5,7 @@ import { getDataProvider } from '../services/api'
 export const useReadings = () => useQuery({
   queryKey: ['readings'],
   queryFn: () => getDataProvider().getReadings(),
-  refetchInterval: 5_000,
+  refetchInterval: 2_000,
 })
 export const usePlants = () => useQuery({ queryKey: ['plants'], queryFn: () => getDataProvider().getPlantSummaries(), refetchInterval: 30_000 })
 // Polls faster while a device command waits, so a finished calibration shows within seconds.

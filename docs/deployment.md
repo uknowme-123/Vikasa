@@ -8,9 +8,11 @@ value from the one before.
 
 1. Create a project at supabase.com.
 2. SQL Editor → paste `backend/database/migrations/001_create_readings.sql` → Run.
-3. Project Settings → API: copy the **Project URL** and the **service_role** key.
-   The service_role key bypasses row security: it goes only into Render, never into the
-   dashboard or the firmware.
+3. Project Settings → API Keys: copy the **Project URL** and a **secret** key (`sb_secret_...`, or the
+   older **service_role** key). It bypasses row security: it goes only into Render or your local
+   `.env`, never into the dashboard, the firmware or a chat.
+4. To use it from this PC: fill `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`, run
+   `.venv\Scripts\python scripts\check_supabase.py`, then set `STORAGE_BACKEND=supabase`.
 
 ## 2. Render (API)
 
@@ -52,7 +54,7 @@ quoted string per line ending in `\n`. Without it the firmware refuses HTTPS ins
 the key to an unverified server. If Render ever changes certificate authority, the device's
 requests fail with `Heartbeat HTTP -1`; export the new root and reflash.
 
-Flash with `pio run -e glyph_c3 -t upload`. Within a minute the device appears under
+Flash with `pio run -e glyph_c3 -t upload` (38-pin ESP32: set the `PIN_` values in `secrets.h`, then use `-e esp32dev`). Within a minute the device appears under
 **System Status → Devices** as online.
 
 ## 5. Telegram alerts (optional)

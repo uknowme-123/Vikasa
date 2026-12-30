@@ -44,6 +44,10 @@
 #define DEVICE_OPERATOR_ID "OPERATOR-UNKNOWN"
 #endif
 
+#ifndef MEASUREMENT_INTERVAL_MS
+#define MEASUREMENT_INTERVAL_MS 300000  // 5 minutes; use 2000 in secrets.h for a live demo
+#endif
+
 #ifndef HEARTBEAT_INTERVAL_MS
 #define HEARTBEAT_INTERVAL_MS 60000  // backend marks the device offline after 3 missed beats
 #endif
@@ -118,6 +122,17 @@
 #define TIMESTAMP_UNSYNCED_INDICATOR "UNSYNCED"
 #define TIMESTAMP_FORMAT "%Y-%m-%dT%H:%M:%SZ"
 
+#if CONFIG_IDF_TARGET_ESP32
+// 38-pin ESP32 board: the wiring is set per board in secrets.h. The C3 numbers below must never be used
+// here: GPIO 6 and 7 drive this chip's flash memory.
+#if !defined(PIN_I2C_SDA) || !defined(PIN_I2C_SCL) || !defined(PIN_RED_LED) || !defined(PIN_NIR_LED) || \
+    !defined(PIN_DHT22) || !defined(PIN_SOIL_MOISTURE) || !defined(PIN_AMBIENT_LIGHT)
+#error "Set the PIN_ values for your wiring in secrets.h"
+#endif
+#if (PIN_SOIL_MOISTURE >= 0 && PIN_SOIL_MOISTURE < 32) || (PIN_AMBIENT_LIGHT >= 0 && PIN_AMBIENT_LIGHT < 32)
+#error "Soil and light need GPIO 32-39: the other analog pins stop working while Wi-Fi is on"
+#endif
+#else
 // Hardware pin definitions for PCB CUPID GLYPH C3 (ESP32-C3-MINI-1-N4)
 #define PIN_I2C_SDA 4
 #define PIN_I2C_SCL 5
@@ -126,20 +141,25 @@
 #define PIN_AMBIENT_LIGHT 3
 #define PIN_RED_LED 6
 #define PIN_NIR_LED 7
+#endif
 #define PIN_ADS1115_ADDR 0x48
+
+#define OPTICAL_SAMPLES 10
+#define OPTICAL_SETTLE_MS 150
 
 // ADS1115 channels for optical sensors (ADS1115 has 4 single-ended channels: 0-3)
 // Reference measurements share channels with sample readings but are taken at different times
 #define ADS1115_CHANNEL_RED 0
 #define ADS1115_CHANNEL_NIR 1
-#define ADS1115_CHANNEL_RED_DARK 2
-#define ADS1115_CHANNEL_NIR_DARK 3
+// Dark readings use the same photodiode with the LEDs off
+#define ADS1115_CHANNEL_RED_DARK ADS1115_CHANNEL_RED
+#define ADS1115_CHANNEL_NIR_DARK ADS1115_CHANNEL_NIR
 // Reference channels reuse sample channels (measured with reference standard in place)
 #define ADS1115_CHANNEL_RED_REF ADS1115_CHANNEL_RED
 #define ADS1115_CHANNEL_NIR_REF ADS1115_CHANNEL_NIR
 // Soil and ambient light - can be on separate ADS1115 or ESP32 ADC
-#define ADS1115_CHANNEL_SOIL 2  // Shared with RED_DARK - use mux or separate ADC
-#define ADS1115_CHANNEL_LIGHT 3  // Shared with NIR_DARK - use mux or separate ADC
+#define ADS1115_CHANNEL_SOIL 2
+#define ADS1115_CHANNEL_LIGHT 3
 
 // ADC gain setting for ADS1115 (4.096V full-scale range)
 #define ADS1115_GAIN ADS1115_GAIN_4_096V

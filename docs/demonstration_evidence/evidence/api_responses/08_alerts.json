@@ -1,0 +1,63 @@
+{
+  "data": {
+    "alerts": [
+      {
+        "detail": "Last reading from SIM-P01 was 28346 min ago (threshold 10 min). Check device power and Wi-Fi.",
+        "id": "stale-SIM-P01",
+        "plantId": "SIM-P01",
+        "severity": "warning",
+        "timestamp": "2026-12-07T10:00:00+05:30",
+        "title": "No recent reading"
+      },
+      {
+        "detail": "Last reading from SIM-P02 was 28331 min ago (threshold 10 min). Check device power and Wi-Fi.",
+        "id": "stale-SIM-P02",
+        "plantId": "SIM-P02",
+        "severity": "warning",
+        "timestamp": "2026-12-07T10:15:00+05:30",
+        "title": "No recent reading"
+      },
+      {
+        "detail": "Last reading from SIM-P03 was 28316 min ago (threshold 10 min). Check device power and Wi-Fi.",
+        "id": "stale-SIM-P03",
+        "plantId": "SIM-P03",
+        "severity": "warning",
+        "timestamp": "2026-12-07T10:30:00+05:30",
+        "title": "No recent reading"
+      },
+      {
+        "detail": "Last reading from SIM-P04 was 28286 min ago (threshold 10 min). Check device power and Wi-Fi.",
+        "id": "stale-SIM-P04",
+        "plantId": "SIM-P04",
+        "severity": "warning",
+        "timestamp": "2026-12-07T11:00:00+05:30",
+        "title": "No recent reading"
+      },
+      {
+        "detail": "Last reading from SIM-P05 was 28271 min ago (threshold 10 min). Check device power and Wi-Fi.",
+        "id": "stale-SIM-P05",
+        "plantId": "SIM-P05",
+        "severity": "warning",
+        "timestamp": "2026-12-07T11:15:00+05:30",
+        "title": "No recent reading"
+      },
+      {
+        "detail": "Last reading from SIM-P06 was 28256 min ago (threshold 10 min). Check device power and Wi-Fi.",
+        "id": "stale-SIM-P06",
+        "plantId": "SIM-P06",
+        "severity": "warning",
+        "timestamp": "2026-12-07T11:30:00+05:30",
+        "title": "No recent reading"
+      }
+    ],
+    "generated": true,
+    "total": 6
+  },
+  "error": null,
+  "meta": {
+    "request_id": null,
+    "timestamp": "2026-12-26T20:56:19.629181Z",
+    "version": "1.0"
+  },
+  "success": true
+}

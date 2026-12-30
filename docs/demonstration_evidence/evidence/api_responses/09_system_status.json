@@ -1,0 +1,17 @@
+{
+  "data": {
+    "api": "connected",
+    "devices": [],
+    "esp32": "unknown",
+    "last_sync": null,
+    "storage_backend": "memory",
+    "storage_healthy": true
+  },
+  "error": null,
+  "meta": {
+    "request_id": null,
+    "timestamp": "2026-12-26T20:56:19.635253Z",
+    "version": "1.0"
+  },
+  "success": true
+}

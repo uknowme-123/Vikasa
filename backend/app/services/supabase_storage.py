@@ -9,6 +9,8 @@ from importlib import import_module
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+import httpx
+
 from backend.app.schemas.sensor import SensorReadingCreate, SensorReadingResponse
 from backend.app.services.storage import PaginationParams, StorageService, StorageStats
 from backend.app.utils.errors import DuplicateError, StorageError
@@ -28,11 +30,13 @@ class SupabaseStorage(StorageService):
         key: Optional[str] = None,
         client: Any = None,
         table_name: str = "readings",
+        timeout: float = 10.0,
     ):
         self._url = url
         self._key = key
         self._client = client
         self._table_name = table_name
+        self._timeout = timeout
         self._initialized = client is not None
 
     @staticmethod
@@ -105,7 +109,7 @@ class SupabaseStorage(StorageService):
             )
 
         try:
-            create_client = getattr(import_module("supabase"), "create_client")
+            supabase = import_module("supabase")
         except ImportError as error:
             raise StorageError(
                 "Supabase client dependency is not installed",
@@ -113,7 +117,9 @@ class SupabaseStorage(StorageService):
             ) from error
 
         try:
-            self._client = create_client(url, key)
+            # The default shared HTTP/2 connection fails when Flask threads use it at the same time
+            options = supabase.ClientOptions(httpx_client=httpx.Client(http2=False, timeout=self._timeout))
+            self._client = supabase.create_client(url, key, options)
             self._url = url
             self._initialized = True
         except Exception as error:

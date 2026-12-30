@@ -64,3 +64,4 @@ hardware/firmware/build/
 # Local agent worktrees and generated package metadata
 .kilo/
 *.egg-info/
+hardware/usb_logger/.pio/

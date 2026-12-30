@@ -1,10 +1,10 @@
-"""Demo ML model endpoints. The model runs here, not on the ESP32."""
+"""Demo ML model endpoints. The same model also runs on the ESP32 (hardware/usb_logger/model.h)."""
 
 import math
 
 from flask import Blueprint, request
 
-from backend.app.routes.operations import walk_readings
+from backend.app.routes.operations import DRIFT_CORRECTED_FLAG, PLACEHOLDER_REFERENCE_FLAG, walk_readings
 from backend.app.schemas.responses import ResponseEnvelope
 from backend.app.services.storage import StorageService
 from backend.app.utils.errors import ValidationError
@@ -19,6 +19,15 @@ def _percent(name: str) -> float:
     if not 0 <= value <= 100:  # also rejects NaN
         raise ValidationError(f"{name} must be a number from 0 to 100")
     return value
+
+
+def verdict_withheld(reading) -> bool:
+    """A made-up white reference gives a meaningless verdict, except on the recorded demo set the
+    model was trained on and live readings shifted back to that set's baseline.
+    Keep in sync with verdictWithheld in frontend/src/types/sensor.ts."""
+    notes = reading.notes or ""
+    return (PLACEHOLDER_REFERENCE_FLAG in notes and DRIFT_CORRECTED_FLAG not in notes
+            and reading.operator_id != "CSV-IMPORT")
 
 
 def register_ml_routes(storage: StorageService) -> Blueprint:
@@ -63,7 +72,9 @@ def register_ml_routes(storage: StorageService) -> Blueprint:
                 "session_id": r.session_id, "plant_id": r.plant_id,
                 "recorded": r.stress_type, "evidence": r.label_evidence,
                 "red_reflectance": r.red_reflectance, "nir_reflectance": r.nir_reflectance,
-                "prediction": prediction,
+                "prediction": {"verdict": None, "unhealthy_score": None, "outside_training_range": []}
+                if verdict_withheld(r) else prediction,
+                "not_calibrated": verdict_withheld(r),
             }
             for r, prediction in zip(rows, predictions)
         ])

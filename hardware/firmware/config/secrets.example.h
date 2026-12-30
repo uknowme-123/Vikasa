@@ -31,6 +31,19 @@
 #define DEVICE_SESSION_ID "SESSION-001"
 #define DEVICE_OPERATOR_ID "OPERATOR-001"
 
+// Wiring: required for the 38-pin ESP32 (env esp32dev), ignored on the GLYPH C3.
+// Soil and light must be on GPIO 32-39; -1 means not wired. The LEDs always switch together.
+#define PIN_I2C_SDA 21
+#define PIN_I2C_SCL 22
+#define PIN_RED_LED 33
+#define PIN_NIR_LED 32
+#define PIN_DHT22 -1
+#define PIN_SOIL_MOISTURE -1
+#define PIN_AMBIENT_LIGHT -1
+
+// Time between readings; 2000 for a live demo, 300000 for monitoring
+#define MEASUREMENT_INTERVAL_MS 300000
+
 // Network Timeouts (milliseconds)
 #define WIFI_CONNECT_TIMEOUT_MS 15000
 #define WIFI_RECONNECT_INTERVAL_MS 30000

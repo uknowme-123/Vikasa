@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getDataProvider } from '../services/api'
-import { type MLPrediction, type SensorReading } from '../types/sensor'
+import { driftCorrected, verdictWithheld, type MLPrediction, type SensorReading } from '../types/sensor'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Empty, ErrorState, Loading, Panel } from './shared'
@@ -34,16 +34,22 @@ function PredictionDetail({ prediction }: { prediction: MLPrediction }) {
 }
 
 export function MLVerdictPanel({ reading }: { reading: SensorReading }) {
-  const { data, error } = usePrediction(reading.red_reflectance, reading.nir_reflectance)
+  const withheld = verdictWithheld(reading)
+  const { data, error } = usePrediction(withheld ? null : reading.red_reflectance, reading.nir_reflectance)
   if (!getDataProvider().ml) return null
   return <Panel aria-labelledby="ml-heading" className="min-w-0 flex-[1_1_300px] space-y-3">
     <h2 id="ml-heading" className="text-sm font-medium text-surface-800">ML model verdict (demo)</h2>
     {reading.red_reflectance == null || reading.nir_reflectance == null ? <p className="text-sm text-surface-800">Needs reflectance values to give a verdict.</p>
+      : withheld ? <div>
+          <p className="text-4xl font-semibold tracking-tight text-surface-800">Not calibrated</p>
+          <p className="mt-2 text-sm text-surface-800">No health result until the white reference is measured.</p>
+        </div>
       : error ? <p role="alert" className="text-sm text-red-300">Prediction failed: {error.message}</p>
       : data ? <div>
           <p className={`text-4xl font-semibold tracking-tight ${data.verdict === 'healthy' ? 'text-vikasa-400' : data.verdict ? 'text-red-400' : 'text-surface-800'}`}>{data.verdict === 'healthy' ? 'Healthy' : data.verdict ? 'Unhealthy' : 'No verdict'}</p>
           <p className="mt-2 text-sm text-surface-800">{scoreText(data)}</p>
         </div> : <p className="text-sm text-surface-800">Checking the latest reading…</p>}
+    {driftCorrected(reading) && <p className="text-sm text-surface-800">Demo model trained on 14 earlier leaf measurements (3 healthy). Live signal adjusted for sensor drift, not calibrated.</p>}
     {reading.stress_type && <p className="text-sm text-surface-800">Observed by eye: <span className="font-medium text-surface-950">{reading.stress_type}</span>{reading.label_evidence && ` (${reading.label_evidence})`}</p>}
     <p className="text-xs text-surface-700">Separate from the NDVI status, which uses fixed cutoffs. Not a validated diagnosis.</p>
   </Panel>
@@ -109,7 +115,7 @@ export function MLModel() {
           <td className="py-2 pr-4 font-mono">{s.plant_id} · {s.session_id}</td>
           <td className="pr-4">{s.recorded ?? 'Not labelled'}{s.evidence && <span className="block text-xs text-surface-700">{s.evidence}</span>}</td>
           <td className="pr-4 font-mono">{s.red_reflectance.toFixed(2)}</td><td className="pr-4 font-mono">{s.nir_reflectance.toFixed(1)}</td>
-          <td><Verdict prediction={s.prediction} /></td>
+          <td>{s.not_calibrated ? <Badge variant="neutral">Not calibrated: no health result</Badge> : <Verdict prediction={s.prediction} />}</td>
         </tr>)}</tbody>
       </table>}
       <p className="text-xs text-surface-700">Imported CSV sessions were also used for training, so agreement here is not a test result. Use the held-out scores.</p>

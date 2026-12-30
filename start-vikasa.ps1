@@ -79,6 +79,7 @@ if (Test-HttpEndpoint -Url $healthUrl) {
 
     $env:API_HOST = '0.0.0.0'
     $env:API_PORT = '5000'
+    if ($DemoData) { $env:STORAGE_BACKEND = 'memory' }  # demo rows must never reach the real database
     Start-Process `
         -FilePath $python `
         -ArgumentList '-c "from backend.app import main; main()"' `
@@ -96,6 +97,12 @@ if (Test-HttpEndpoint -Url $healthUrl) {
 if ($DemoData) {
     & $python (Join-Path $root 'scripts\load_demo_readings.py') $backendUrl
     if ($LASTEXITCODE -ne 0) { throw 'Loading the recorded readings failed.' }
+} elseif (Get-CimInstance Win32_Process -Filter "Name = 'python.exe' AND CommandLine LIKE '%usb_bridge.py%'") {
+    Write-Host 'USB bridge is already running.' -ForegroundColor Green
+} else {
+    # Own minimized window: closing it frees the COM port for uploading sketches
+    Start-Process -FilePath $python -ArgumentList '-u', 'scripts\usb_bridge.py', $backendUrl -WorkingDirectory $root -WindowStyle Minimized
+    Write-Host 'USB bridge started in its own minimized window.' -ForegroundColor Green
 }
 
 if (Test-HttpEndpoint -Url "$dashboardUrl/") {

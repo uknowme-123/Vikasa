@@ -1,0 +1,24 @@
+Step 1 - is real training data available?
+  verified_data_available: False
+  has_verified_labels: False
+  has_calibrated_reflectance: False
+  data_files: []
+  total_rows: 0
+  training_possible: False
+  trained model files in repository: 0
+Step 2 - the safety gate must refuse to train without real data
+  PASS  refused: No verified Vikāsa training dataset available. No data files found in data/raw/hardware/. No verified labels (health_label with label_evidence) found. No calibrated reflectance (red_reflectance + nir_reflectance) found. Collect actual Vikāsa hardware data with verified labels before training.
+Step 3 - software dry run on SIMULATED rows (one held-out plant per class)
+  schema errors: []
+  SIMULATED VIKASA-P02-S01-001 ndvi=0.7755 label=healthy  predicted=healthy
+  SIMULATED VIKASA-P04-S01-001 ndvi=0.5934 label=moderate predicted=moderate
+  SIMULATED VIKASA-P06-S01-001 ndvi=0.2864 label=severe   predicted=severe
+  SIMULATED VIKASA-P02-S02-001 ndvi=0.7659 label=healthy  predicted=healthy
+  SIMULATED VIKASA-P04-S02-001 ndvi=0.6031 label=moderate predicted=moderate
+  SIMULATED VIKASA-P06-S02-001 ndvi=0.2916 label=severe   predicted=severe
+  SIMULATED VIKASA-P02-S03-001 ndvi=0.7826 label=healthy  predicted=healthy
+  SIMULATED VIKASA-P04-S03-001 ndvi=0.6186 label=moderate predicted=moderate
+  SIMULATED VIKASA-P06-S03-001 ndvi=0.2846 label=severe   predicted=severe
+  NOTE: these rows are made-up values with clearly separated classes, so agreement here says nothing about real accuracy.
+Step 4 - can the model classify a new, unlabelled reading?
+  FAIL  predict() needs a label column to be present: KeyError 'health_label'

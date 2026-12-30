@@ -17,6 +17,8 @@ STALE_AFTER_MINUTES = 10
 UNSYNCED_FLAG = "device clock unsynced"
 PLACEHOLDER_REFERENCE_FLAG = "white reference is a placeholder"  # keep in sync with frontend/src/types/sensor.ts
 
+DRIFT_CORRECTED_FLAG = "empty-sensor drift corrected"  # keep in sync with frontend/src/types/sensor.ts
+
 
 def walk_readings(storage: StorageService):
     """Yield every stored reading page by page, so nothing is cut off at the 1000-row page cap.

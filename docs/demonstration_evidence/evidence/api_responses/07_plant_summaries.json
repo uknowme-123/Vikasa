@@ -1,0 +1,60 @@
+{
+  "data": [
+    {
+      "health_label": null,
+      "latest_timestamp": "2026-12-26T20:56:15Z",
+      "plant_id": "SIM-FW",
+      "reading_count": 1,
+      "species": null
+    },
+    {
+      "health_label": "severe",
+      "latest_timestamp": "2026-12-07T11:30:00+05:30",
+      "plant_id": "SIM-P06",
+      "reading_count": 3,
+      "species": "Solanum lycopersicum"
+    },
+    {
+      "health_label": "severe",
+      "latest_timestamp": "2026-12-07T11:15:00+05:30",
+      "plant_id": "SIM-P05",
+      "reading_count": 3,
+      "species": "Solanum lycopersicum"
+    },
+    {
+      "health_label": "moderate",
+      "latest_timestamp": "2026-12-07T11:00:00+05:30",
+      "plant_id": "SIM-P04",
+      "reading_count": 3,
+      "species": "Solanum lycopersicum"
+    },
+    {
+      "health_label": "moderate",
+      "latest_timestamp": "2026-12-07T10:30:00+05:30",
+      "plant_id": "SIM-P03",
+      "reading_count": 3,
+      "species": "Solanum lycopersicum"
+    },
+    {
+      "health_label": "healthy",
+      "latest_timestamp": "2026-12-07T10:15:00+05:30",
+      "plant_id": "SIM-P02",
+      "reading_count": 3,
+      "species": "Solanum lycopersicum"
+    },
+    {
+      "health_label": "healthy",
+      "latest_timestamp": "2026-12-07T10:00:00+05:30",
+      "plant_id": "SIM-P01",
+      "reading_count": 3,
+      "species": "Solanum lycopersicum"
+    }
+  ],
+  "error": null,
+  "meta": {
+    "request_id": null,
+    "timestamp": "2026-12-26T20:56:19.622664Z",
+    "version": "1.0"
+  },
+  "success": true
+}

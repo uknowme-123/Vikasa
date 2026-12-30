@@ -1,0 +1,25 @@
+{
+  "data": {
+    "status": "healthy",
+    "storage": {
+      "backend": "memory",
+      "details": {
+        "initialized": true,
+        "uptime_seconds": 0.737721
+      },
+      "healthy": true,
+      "total_readings": 0
+    },
+    "storage_backend": "memory",
+    "storage_healthy": true,
+    "timestamp": "2026-12-26T20:56:15.838190Z",
+    "version": "1.0.0"
+  },
+  "error": null,
+  "meta": {
+    "request_id": null,
+    "timestamp": "2026-12-26T20:56:15.856743Z",
+    "version": "1.0"
+  },
+  "success": true
+}

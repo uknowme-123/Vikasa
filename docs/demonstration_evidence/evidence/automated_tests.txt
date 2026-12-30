@@ -1,0 +1,27 @@
+Automated tests and builds run on 2026-12-27, commit 2b85a07 plus the uncommitted ml/ changes in the working tree
+
+BACKEND (pytest, storage mocked or in memory)
+test_devices_api:  7 passed in 0.51s 
+test_firebase_storage:  29 passed in 2.28s 
+test_readings_api:  33 passed in 3.70s 
+test_supabase_storage:  15 passed in 0.28s 
+
+ML DATA CHECKS (pytest ml/tests): 4 passed in 28.89s 
+
+DASHBOARD
+✓ 1519 modules transformed.
+✓ built in 21.19s
+build exit 0
+lint exit 0
+
+FIRMWARE (PlatformIO, ESP32-C3, compile only, not flashed)
+RAM:   [=         ]  13.1% (used 42916 bytes from 327680 bytes)
+Flash: [=======   ]  69.9% (used 915758 bytes from 1310720 bytes)
+glyph_c3       SUCCESS   00:02:28.115
+RAM:   [=         ]  13.1% (used 42916 bytes from 327680 bytes)
+Flash: [=======   ]  70.1% (used 918920 bytes from 1310720 bytes)
+glyph_c3-dev   SUCCESS   00:01:59.504
+
+RE-RUN on 2026-12-27, commit 67dc92a (after the ML model was added)
+Backend (pytest backend/tests): 99 passed
+ML (pytest ml/tests): 5 passed

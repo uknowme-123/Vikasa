@@ -12,6 +12,7 @@ from urllib.request import Request, urlopen
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pandas as pd
 
+from backend.app.config import config
 from backend.app.routes.operations import PLACEHOLDER_REFERENCE_FLAG
 from ml.demo_model import optical_features
 from ml.train_demo import DATA, burst_ids
@@ -37,7 +38,7 @@ for i, (row, burst) in enumerate(zip(df.to_dict('records'), burst_ids(df))):
         'notes': f'Imported from CSV; {PLACEHOLDER_REFERENCE_FLAG} (20000)',
     }
     try:
-        urlopen(Request(f'{api}/api/readings', json.dumps(body).encode(), {'Content-Type': 'application/json'}), timeout=10)
+        urlopen(Request(f'{api}/api/readings', json.dumps(body).encode(), {'Content-Type': 'application/json', 'X-API-Key': config.ingest_api_key or ''}), timeout=10)
         sent += 1
     except HTTPError as error:
         if error.code != 409:  # already loaded
