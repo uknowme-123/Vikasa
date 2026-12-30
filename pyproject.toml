@@ -37,6 +37,7 @@ where = ["."]
 include = ["backend*", "ml*", "frontend*"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["backend/tests"]
 python_files = ["test_*.py"]
 python_classes = ["Test*"]
